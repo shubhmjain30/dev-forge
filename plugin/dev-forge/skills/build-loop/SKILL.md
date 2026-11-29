@@ -16,7 +16,7 @@ description: >-
 4. Update `pipeline_state.md` to `Stage: 2_BUILD`, `Status: IN_PROGRESS`, `Round: 1`.
 
 ## Step 1: Parallel Worktree Dispatch (True Blind QA)
-- **Inside Herdr (`herdr-app status` is live)**:
+- **Inside Herdr (`herdr-agent-tab --check` exits 0)**:
   Create isolated detached Git worktrees under `<repo_root>/../.worktrees/<repo>/df-<slug>-<role>` from `BASE_SHA` (sibling to `<repo_root>` inside the already-trusted parent workspace so `agy` never pauses on a folder-trust prompt, while keeping `<repo_root>` clean), then launch workers into a clean `2-build` tab (zero placeholder shell, equal 50/50 split, focus stays on coordinator):
   - **Implementor 1 (creates the `2-build` tab):**
     ```sh
@@ -31,7 +31,7 @@ description: >-
       --cwd "<qa_worktree>" --template blind-qa --task "<brief with spec.md + Frozen Interface Contract ONLY>"
     ```
   - Record `TAB_BUILD` in `pipeline_state.md`. In the **same** `run_command` (or immediately after `hc send` on fix rounds), chain `hc wait --children all --timeout 300` + `hc read` (with `NotificationTimeoutSeconds: 300`) so the coordinator wakes up automatically the instant all workers finish. Keep `$TAB_BUILD` open while fix rounds (Step 3) may still need the workers, then close it in Step 4 once all tests pass.
-- **Outside Herdr (Antigravity GUI / Claude Code fallback)**:
+- **Outside Herdr (`herdr-agent-tab --check` fails or is not installed; Antigravity GUI / Claude Code fallback)**:
   Delegate to `df-tech-lead` (or coordinate directly) to spawn `df-implementor` and `df-blind-qa` in parallel in isolated Git worktrees:
   - **Antigravity:** `invoke_subagent(..., Workspace="branch")`
   - **Claude Code:** `Agent(subagent_type="df-implementor", isolation="worktree", ...)` and `Agent(subagent_type="df-blind-qa", isolation="worktree", ...)`

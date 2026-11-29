@@ -13,7 +13,7 @@ description: >-
 ## Step 1: Parallel Goldfish Audit
 Update `pipeline_state.md` to `Stage: 3_REVIEW`, `Status: IN_PROGRESS`.
 Compute the full feature diff against base branch (`git diff <base>...HEAD` + uncommitted changes) and launch **two fresh-context Goldfish reviewers in parallel**:
-- **Inside Herdr (`herdr-app status` is live)**: Launch both into a clean `3-review-docs` tab (zero placeholder shell, equal 50/50 split, focus stays on coordinator):
+- **Inside Herdr (`herdr-agent-tab --check` exits 0)**: Launch both into a clean `3-review-docs` tab (zero placeholder shell, equal 50/50 split, focus stays on coordinator):
   ```sh
   TAB_REVIEW=$(python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py open-tab \
     --tab-name "3-review-docs" --pane-name "Ponytail R<N>" --worker-name "ponytail-r<N>" \
@@ -23,7 +23,7 @@ Compute the full feature diff against base branch (`git diff <base>...HEAD` + un
     --cwd "<repo_root>" --template architect-reviewer --task "Mode: CODE_REVIEW. <diff scope + spec.md + plan.md + Settled Findings Ledger>"
   ```
   Record `TAB_REVIEW` in `pipeline_state.md`. Immediately chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` (`NotificationTimeoutSeconds: 300`) so the coordinator wakes up automatically when both reviewers finish. Once both reports have been read, close the tab via `python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py close-tab --tab "$TAB_REVIEW"`.
-- **Outside Herdr (Antigravity GUI / Claude Code fallback)**: Spawn `df-ponytail-reviewer` and `df-architect-reviewer` (`Mode: CODE_REVIEW`) in parallel via `invoke_subagent` (Antigravity) or `Agent` (Claude Code).
+- **Outside Herdr (`herdr-agent-tab --check` fails or is not installed; Antigravity GUI / Claude Code fallback)**: Spawn `df-ponytail-reviewer` and `df-architect-reviewer` (`Mode: CODE_REVIEW`) in parallel via `invoke_subagent` (Antigravity) or `Agent` (Claude Code).
 
 1. **Ponytail Reviewer**: Reviews diff + connected callers + tests for bugs, security holes, scale/load issues, missing tests, speed, and **code bloat / YAGNI** (`Lean: -N lines possible`).
 2. **Architect Reviewer**: Reviews diff against frozen `spec.md` + `plan.md` for **spec drift**, architectural boundary leaks, blast radius, concurrency/resource leaks, and security.

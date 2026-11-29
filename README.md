@@ -39,9 +39,10 @@ flowchart TD
 | Component | Required? | Compatibility |
 | :--- | :--- | :--- |
 | **Antigravity (`agy` / App)** or **Claude Code (`claude`)** | Required (either or both) | Full plugin, skills, subagents, isolated worktrees, and lifecycle hooks |
-| **Python 3.10+** | Required | Hooks, `herdr-stage.py`, and safe JSON merging |
+| **Python 3.9+** | Required | Hooks, `herdr-stage.py`, and safe JSON merging |
 | **Git** | Required | Isolated worktrees & branch guardrails |
 | **Herdr (`hc` + `herdr-app`)** | Optional (Recommended) | Visible stage tabs, dynamic 2×2 equal splits, and multi-CLI workers (`agy`, `claude`, `codex`, `pi`) |
+| **[herdr-auto-tabs](https://github.com/shubhmjain30/herdr-auto-tabs)** | Optional (needed for Herdr mode) | Shared Herdr tab/split library used by `herdr-stage.py`, plus `herdr-agent-tab --check`, the gate every skill uses to decide Herdr vs. non-Herdr mode |
 | **VS Code (`code` CLI)** | Optional | Cmd/Ctrl+Click opening worktree files in VS Code via `vscode-links` |
 | **`ruff`** | Optional | Fast non-mutating Python lint checks in `PostToolUse` hook |
 
@@ -223,14 +224,15 @@ The default **3-tier Gemini 4** setup balances reasoning depth, independent revi
 
 ## Herdr Visual Workflow & VS Code Link Routing
 
-When running inside **Herdr (`herdr-app` + `hc`)**:
+When running inside **Herdr** (`herdr-agent-tab --check` exits 0, which needs [herdr-auto-tabs](https://github.com/shubhmjain30/herdr-auto-tabs) installed):
+- **One implementation:** `herdr-stage.py` is a thin CLI over herdr-auto-tabs' shared `herdr_tabs` library (`~/.local/share/herdr-auto-tabs/`, override with `HERDR_TABS_LIB`), so tab/split/focus behaviour is fixed in one place. It checks the library's `API_VERSION` and, if the library is missing or incompatible, exits with JSON `{"code": "missing_dependency" | "incompatible_dependency"}`. Without herdr-auto-tabs, `--check` fails and every skill takes the non-Herdr (`Agent` / `invoke_subagent`) path.
 - **Lazy Stage Tabs (Zero Ghost Shells):** `plugin/dev-forge/scripts/herdr-stage.py` creates `1-plan`, `2-build`, `3-review-docs`, and `4-docs` only when each stage spawns its first worker—no empty placeholder `zsh` shells.
 - **Dynamic Balanced Splits:**
   - `1 worker` -> `100%`
   - `2 workers` -> `50% | 50%`
   - `3 workers` -> `50% left | 25% top-right + 25% bottom-right`
   - `4 workers` -> Equal `2×2` grid (`25%` each)
-  - `5+ workers` -> Round-robin balanced splits
+  - `5+ workers` -> Balanced binary splits (each new worker halves one of the largest panes)
 - **Focus & Auto-Cleanup:** Focus always stays on your coordinator tab, and completed stage tabs are automatically closed via `herdr-stage.py close-tab` once workers finish and their outputs are read.
 - **Cmd/Ctrl+Click -> VS Code (`herdr-mods/vscode-links/`):** Clicking any file path or `file:///` link in any Herdr pane detects its Git/worktree root (`git rev-parse --show-toplevel`) and runs `code <workspaceRoot> --goto <file>:<line>:<col>`—reusing the window if that workspace is open, or opening a **new VS Code window** automatically for isolated worktrees.
 

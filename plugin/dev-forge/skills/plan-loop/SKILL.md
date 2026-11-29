@@ -20,8 +20,8 @@ You are the **Architect (Elephant)** working directly with the user.
 
 ## Step 2: Adversarial Architect-Reviewer Loop (Goldfish)
 1. Launch a **fresh-context** Architect-Reviewer:
-   - **Inside Herdr (`herdr-app status` is live)**: Launch via `TAB_PLAN=$(python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py open-tab --tab-name "1-plan" --pane-name "Architect Reviewer R<N>" --worker-name "arch-review-r<N>" --cwd "<repo_root>" --template architect-reviewer --task "<brief>" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tab"])')`, chain `hc wait arch-review-r<N> --timeout 300` + `hc read arch-review-r<N>` (`NotificationTimeoutSeconds: 300`), and once you have read the findings, close the tab via `python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py close-tab --tab "$TAB_PLAN"`.
-   - **Outside Herdr (Antigravity GUI / Claude Code fallback)**: Spawn `df-architect-reviewer` via `invoke_subagent` (Antigravity) or `Agent` tool with `subagent_type: "df-architect-reviewer"` (Claude Code).
+   - **Inside Herdr (`herdr-agent-tab --check` exits 0)**: Launch via `TAB_PLAN=$(python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py open-tab --tab-name "1-plan" --pane-name "Architect Reviewer R<N>" --worker-name "arch-review-r<N>" --cwd "<repo_root>" --template architect-reviewer --task "<brief>" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tab"])')`, chain `hc wait arch-review-r<N> --timeout 300` + `hc read arch-review-r<N>` (`NotificationTimeoutSeconds: 300`), and once you have read the findings, close the tab via `python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py close-tab --tab "$TAB_PLAN"`.
+   - **Outside Herdr (`herdr-agent-tab --check` fails or is not installed; Antigravity GUI / Claude Code fallback)**: Spawn `df-architect-reviewer` via `invoke_subagent` (Antigravity) or `Agent` tool with `subagent_type: "df-architect-reviewer"` (Claude Code).
    - Pass:
      - `Mode: SPEC_REVIEW`
      - Paths to `spec.md`, `plan.md`, `../../resources/interface-contract-checklist.md`, and relevant existing repo files.

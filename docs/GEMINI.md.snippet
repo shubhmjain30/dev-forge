@@ -13,4 +13,4 @@
 
 ## Herdr & `hc` Background Execution
 - Run slow commands (builds, tests, linters, dev servers) via `hc run --bg --name <unique-name> ...` -> `hc wait` -> `hc read` -> `hc rm` (never `sleep` loops).
-- **Always make background AI agents visible in Herdr**: Whenever running inside Herdr (`herdr-app status` is live) and launching any background AI agent, you are pre-authorized to open a visible stage tab in the current Space (via `herdr-stage.py` or `herdr-app do tab.new` + `--label herdr.space=... --label herdr.tab=...`) while keeping focus on the coordinator tab.
+- **Always make background AI agents visible in Herdr**: Whenever running inside Herdr (`herdr-agent-tab --check` exits 0) and launching any background AI agent, you are pre-authorized to open a visible stage tab in the current Space (via `herdr-stage.py` or `herdr-app do tab.new` + `--label herdr.space=... --label herdr.tab=...`) while keeping focus on the coordinator tab.
