@@ -1,0 +1,37 @@
+---
+name: plan-loop
+disable-model-invocation: true
+description: >-
+  Stage 1 of dev-forge: Brainstorm and draft spec.md + plan.md (reusing EGM
+  skills) with a mandatory Frozen Interface Contract and File Ownership Matrix,
+  iteratively stress-tested by a fresh-context Architect-Reviewer until user,
+  Architect, and Reviewer converge.
+---
+
+# Stage 1: Architect Spec & Plan Loop (EGM + Interface Contract Gate)
+
+You are the **Architect (Elephant)** working directly with the user.
+
+## Step 1: Brainstorm & Draft (Reuse EGM)
+1. Clarify requirements, constraints, failure modes, and design patterns with the user in plain English (following your installed `egm-brainstorm` rigor: challenge weak assumptions, present alternatives, no sycophancy).
+2. Draft two artifacts in `<artifactDirectoryPath>/`:
+   - `spec.md` — Goals, Non-Goals, Design Patterns & Rationale, Security/Failure Modes, **Frozen Interface Contracts** (verified against `../../resources/interface-contract-checklist.md`), and Acceptance Criteria.
+   - `plan.md` — Using `../../resources/plan-ownership-template.md`, define the target feature branch, **Disjoint File Ownership Matrix** (1 track per parallel Implementor + separate `blind-qa` test path), exact test/lint commands, and Settled Findings Ledger.
+
+## Step 2: Adversarial Architect-Reviewer Loop (Goldfish)
+1. Launch a **fresh-context** Architect-Reviewer:
+   - **Inside Herdr (`herdr-app status` is live)**: Launch via `TAB_PLAN=$(python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py open-tab --tab-name "1-plan" --pane-name "Architect Reviewer R<N>" --worker-name "arch-review-r<N>" --cwd "<repo_root>" --template architect-reviewer --task "<brief>" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tab"])')`, chain `hc wait arch-review-r<N> --timeout 300` + `hc read arch-review-r<N>` (`NotificationTimeoutSeconds: 300`), and once you have read the findings, close the tab via `python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py close-tab --tab "$TAB_PLAN"`.
+   - **Outside Herdr (Antigravity GUI / Claude Code fallback)**: Spawn `df-architect-reviewer` via `invoke_subagent` (Antigravity) or `Agent` tool with `subagent_type: "df-architect-reviewer"` (Claude Code).
+   - Pass:
+     - `Mode: SPEC_REVIEW`
+     - Paths to `spec.md`, `plan.md`, `../../resources/interface-contract-checklist.md`, and relevant existing repo files.
+     - The current Settled Findings Ledger (so settled trade-offs are not re-opened).
+     - *(Optional: if the user asks for full EGM multi-lens review, also invoke `egm-synthesizer` with `egm-design`, `egm-implementation-readiness`, and `egm-zoom-out`.)*
+2. Present findings to the user grouped by severity (`Blocker` / `Major` / `Nit`), proposing for each finding either `PROPOSE FIX` or `CONTEST` (with rationale).
+3. Wait for the user's decision:
+   - Apply approved fixes to `spec.md` / `plan.md`.
+   - Record contested or accepted-risk items in the Settled Findings Ledger.
+4. Repeat Step 2 with a **fresh** `df-architect-reviewer` until **zero unsettled Blockers or Majors** remain (hard cap: **5 rounds**; escalate to user on cap or churn).
+
+## Step 3: Stage 1 Freeze Gate
+Update `<artifactDirectoryPath>/pipeline_state.md` to `Stage: 1_PLAN`, `Status: AWAITING_USER_SIGNOFF`, link `spec.md` and `plan.md`, and ask the user to confirm handoff to **Stage 2 (`build-loop`)**.

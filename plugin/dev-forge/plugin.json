@@ -1,0 +1,5 @@
+{
+  "name": "dev-forge",
+  "version": "0.1.0",
+  "description": "Elephant-Goldfish 4-stage multi-agent SDLC pipeline: EGM planning + Interface Contracts, parallel worktree Implementors + Blind QA, Ponytail + Architect dual code review, and diff-grounded documentation."
+}

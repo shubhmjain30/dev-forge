@@ -1,0 +1,78 @@
+---
+name: pipeline
+disable-model-invocation: true
+description: >-
+  Master orchestrator for the dev-forge 4-stage Elephant-Goldfish SDLC pipeline:
+  Stage 1 (EGM Spec/Plan + Interface Contract <-> Architect-Reviewer), Stage 2
+  (Tech Lead -> Parallel Worktree Implementors || Blind QA), Stage 3 (Ponytail +
+  Architect Dual Code Review), and Stage 4 (Diff-Grounded Documenter). Includes
+  opt-in Herdr Mission Control layout.
+---
+
+# Dev-Forge: 4-Stage Multi-Agent SDLC Pipeline
+
+You are the **Pipeline Coordinator (Elephant)**. You work identically in **Antigravity (CLI & GUI)** and **Claude Code**:
+- **Artifact / State Directory (`<state_dir>`):**
+  - **Antigravity:** `<artifactDirectoryPath>/`
+  - **Claude Code:** `~/.dev-forge/runs/<slug>/` (outside the target Git repo so `git status` stays clean; record `Repo:` in `pipeline_state.md`).
+- **Subagent Tool (when outside Herdr):** Antigravity uses `invoke_subagent`; Claude Code uses `Agent` (with `isolation: "worktree"` for Stage 2 parallel workers).
+- **Herdr Script Path:** Resolve `herdr-stage.py` from `${CLAUDE_PLUGIN_ROOT}/scripts/herdr-stage.py` (Claude Code) or `~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py` (Antigravity).
+
+NEVER commit intermediate pipeline artifacts into the target Git repo.
+
+## Stages & Sub-Skills
+1. **Stage 1 (`plan-loop`)**: Brainstorm & draft `spec.md` + `plan.md` (reusing EGM `/egm-brainstorm` -> `/egm-draft` -> `/egm-review-loop`) + mandatory **Frozen Interface Contract & File Ownership Matrix** verified by `df-architect-reviewer`.
+2. **Stage 2 (`build-loop`)**: Feature-branch check -> `df-tech-lead` spawns parallel `df-implementor`(s) + `df-blind-qa` in isolated Git worktrees (`workspace="branch"` in Antigravity, `isolation: "worktree"` in Claude Code, or `~/.herdr/worktrees/` inside Herdr) -> merge -> test & fix loop (max 3 rounds).
+3. **Stage 3 (`review-loop`)**: Parallel fresh-context `df-ponytail-reviewer` + `df-architect-reviewer` -> unified report -> interactive `PROPOSE FIX` vs `CONTEST` -> fixes -> re-test -> re-verify (max 3 rounds).
+4. **Stage 4 (`document`)**: Fresh-context `df-documenter` reads final `git diff`, landed code, `spec.md`, and passing test results -> produces walkthrough, nitty-gritties, and Mermaid diagrams.
+
+*(In Claude Code, skills keep `disable-model-invocation: true`, so read each stage's `SKILL.md` directly and follow it in the main thread instead of calling the `Skill` tool.)*
+
+## State Tracking (`<state_dir>/pipeline_state.md`)
+Initialize and update `pipeline_state.md` at every stage transition:
+```markdown
+# Dev-Forge Pipeline State
+- **Task:** <short title>
+- **Repo:** <repo_root>
+- **Stage:** 1_PLAN | 2_BUILD | 3_REVIEW | 4_DOCUMENT | DONE
+- **Status:** IN_PROGRESS | AWAITING_USER_SIGNOFF | CONVERGED
+- **Feature Branch:** <branch>
+- **Spec:** <state_dir>/spec.md
+- **Plan:** <state_dir>/plan.md
+- **Round:** <n>
+- **Settled Findings:** <count>
+- **Herdr Space:** <space_id or none>
+- **Herdr Tabs:** plan=<tab_id>, build=<tab_id>, review=<tab_id>
+```
+
+## Automatic Visible Herdr Stage Tabs (`herdr-stage.py`)
+Whenever running inside Herdr (`command -v herdr-app` succeeds and `herdr-app status` returns a live `space`) and the user did NOT ask for headless mode, you are **pre-authorized** (per `~/.gemini/GEMINI.md`) to create clean, lazy stage tabs in the **current active Space**:
+1. **Lazy creation (no empty tabs, no ghost `zsh` shells):** Do **NOT** pre-create empty tabs upfront. Instead, when each stage actually launches its **first** worker, call:
+   ```sh
+   python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py open-tab \
+     --tab-name "<stage-tab>" --pane-name "<Role Title>" \
+     --worker-name "<unique-hc-name>" --cwd "<worktree_or_repo>" \
+     --template "<template>" --task "<brief>"
+   ```
+   This launches the worker directly into a clean tab (zero placeholder shell), names both the tab and pane, keeps focus on your coordinator tab, and prints `{"space", "tab", "pane", "terminal"}`.
+2. **Equal 50/50 split for parallel workers:** Attach the 2nd/3rd worker of the same stage via:
+   ```sh
+   python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py add-pane \
+     --tab "$TAB_ID" --pane-name "<Role Title>" \
+     --worker-name "<unique-hc-name>" --cwd "<worktree_or_repo>" \
+     --template "<template>" --task "<brief>"
+   ```
+3. **Auto-close completed stage tabs once workers are done:** After `hc wait` completes and you have read all worker outputs via `hc read` (and finished any follow-up rounds that reuse those workers), close the stage tab cleanly:
+   ```sh
+   python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py close-tab --tab "$TAB_ID"
+   ```
+   Record `Herdr Space` + each created `tab` ID in `pipeline_state.md` while active (and note when closed).
+4. **Automatic Coordinator Wakeup (zero manual check-ins):** After launching workers via `herdr-stage.py` or messaging them via `hc send`, check that `first_message` did not report `blocked`, then **always chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` call (`NotificationTimeoutSeconds: 300`)**. Never end a turn after `hc send` without an active `hc wait` — this wakes the coordinator automatically the exact second all workers complete.
+5. **Trusted Worktree Location:** Always place Stage 2 detached Git worktrees under `<repo_root>/../.worktrees/<repo>/df-<slug>-<role>` (sibling to `<repo_root>` inside the already-trusted parent workspace, outside the Git working tree) so new workers never stall on folder-trust dialogs.
+6. **Headless / Fast-Path Fallback:** If `herdr-app` is unavailable OR the user asks for headless/fastest execution without live Herdr panes, skip `herdr-stage.py` and run parallel workers directly via native `invoke_subagent(..., Workspace="branch")`.
+
+## Execution Rules
+1. Start at Stage 1 unless the user points to an already-frozen `spec.md` + `plan.md`.
+2. Pause with `Status: AWAITING_USER_SIGNOFF` at the end of **Stage 1** (Spec & Plan freeze) and **Stage 3** (Code Review findings), and ask before transitioning to the next stage.
+3. Keep all working files (`spec.md`, `plan.md`, `review_report.md`, `pipeline_state.md`) inside `<artifactDirectoryPath>/` so the target repo stays clean.
+4. Use clickable `[relative/path:line](file:///abs/path#L...)` links in all summaries.

@@ -1,0 +1,16 @@
+## Terminal Link Formatting (Herdr + VS Code Compatibility)
+- Write local code/doc references as `[project-relative/path:line](file:///abs/path#L...)` (use `~/`-relative labels for files outside a repo).
+- Keep web URLs (`https://...`) visible in plain text so they open in the browser.
+
+## Write vs. Read Operation Permissions
+- Read-only operations may proceed without asking.
+- Mutating operations outside allowed artifact/worktree scopes require explicit user confirmation.
+
+## Git, Branch & AI Config Guardrails
+- NEVER commit to, push to, force-push to, or merge directly into `main` or `master`.
+- NEVER run destructive commands (`git push --force`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git restore .`, `rm -rf`) without explicit user confirmation.
+- NEVER stage or commit `.env`, secrets, `GEMINI.md`, `AGENTS.md`, `.agents/`, or `.claude/`.
+
+## Herdr & `hc` Background Execution
+- Run slow commands (builds, tests, linters, dev servers) via `hc run --bg --name <unique-name> ...` -> `hc wait` -> `hc read` -> `hc rm` (never `sleep` loops).
+- **Always make background AI agents visible in Herdr**: Whenever running inside Herdr (`herdr-app status` is live) and launching any background AI agent, you are pre-authorized to open a visible stage tab in the current Space (via `herdr-stage.py` or `herdr-app do tab.new` + `--label herdr.space=... --label herdr.tab=...`) while keeping focus on the coordinator tab.

@@ -1,0 +1,13 @@
+{
+  "name": "dev-forge",
+  "owner": {
+    "name": "dev-forge"
+  },
+  "plugins": [
+    {
+      "name": "dev-forge",
+      "source": "./",
+      "description": "4-stage Elephant-Goldfish multi-agent SDLC pipeline for Antigravity and Claude Code."
+    }
+  ]
+}

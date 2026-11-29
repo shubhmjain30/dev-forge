@@ -1,0 +1,44 @@
+# Claude Code Integration Guide (`dev-forge`)
+
+`dev-forge` runs natively on **Claude Code** (with or without Herdr) using the exact same 4-stage Elephant-Goldfish workflow as Antigravity.
+
+## Quick Install
+
+```bash
+./install.sh --harness claude
+# or install for both Antigravity and Claude Code:
+./install.sh --harness both
+```
+
+By default, `--harness claude` configures:
+- **Plugin:** `~/.claude/plugins/dev-forge/` (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, 6 agent adapters, 5 skills, Claude Code hooks)
+- **Global Safety Hook:** `~/.claude/hooks/claude-write-permission-gate.py` (safely merged into `~/.claude/settings.json`)
+- **Herdr `hc` Templates (when `--install-herdr true`):**
+  - Architect Reviewer / Blind QA / Ponytail Reviewer -> `claude --model opus`
+  - Implementor(s) -> `claude --model sonnet`
+  - Documenter -> `claude --model haiku`
+
+## Loading the Plugin in Claude Code
+
+1. **Direct local plugin flag:**
+   ```bash
+   claude --plugin-dir ~/.claude/plugins/dev-forge
+   ```
+2. **Or via Claude Code Marketplace (persistent across sessions):**
+   ```bash
+   claude plugin marketplace add ~/.claude/plugins/dev-forge
+   claude plugin install dev-forge@dev-forge
+   claude plugin enable dev-forge@dev-forge
+   ```
+
+## Key Claude Code Behaviors
+
+- **True Goldfish Isolation (`omitClaudeMd: true`):** Read-only reviewers (`df-architect-reviewer`, `df-ponytail-reviewer`), `df-blind-qa`, and `df-documenter` set `omitClaudeMd: true` in `.claude-plugin/agents/*.md` so they start with a genuinely clean context.
+- **Physical Blind QA Isolation Without Herdr:** Stage 2 spawns `df-implementor` and `df-blind-qa` via Claude Code's `Agent` tool with `isolation: "worktree"`, giving Blind QA a pre-implementation Git worktree where Implementor code does not exist.
+- **Clean Repo Artifacts:** Because Claude Code has no built-in artifact directory, `dev-forge` stores intermediate `spec.md`, `plan.md`, `code_review_report.md`, and `pipeline_state.md` under `~/.dev-forge/runs/<slug>/` (auto-allowed by `claude-write-permission-gate.py` when `ALLOW_ARTIFACT_WRITES = True`).
+- **Stage Chaining:** Skills keep `disable-model-invocation: true`, so when chaining stages (`pipeline` -> `plan-loop` -> `build-loop` -> `review-loop` -> `document`), the coordinator reads each stage's `SKILL.md` directly and executes it in the main thread.
+- **Companion Plugins (Optional):**
+  ```bash
+  claude plugin marketplace add google/elephant-goldfish-model && claude plugin install egm@egm
+  claude plugin marketplace add DietrichGebert/ponytail && claude plugin install ponytail@ponytail
+  ```

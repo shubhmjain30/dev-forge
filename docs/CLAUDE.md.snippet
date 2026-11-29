@@ -1,0 +1,17 @@
+## Dev-Forge Multi-Agent & Safety Rules (Claude Code)
+
+### Terminal Link Formatting
+- Cite local files as `[project-relative/path:line](file:///abs/path#L...)` (use `~/`-relative labels for files outside the repo).
+- Keep web URLs (`https://...`) visible in plain text.
+
+### Artifact & Working State
+- Store intermediate `dev-forge` state (`spec.md`, `plan.md`, `code_review_report.md`, `pipeline_state.md`) in `~/.dev-forge/runs/<slug>/` so the target Git repo stays clean.
+
+### Git & AI Config Guardrails
+- NEVER commit to, push to, force-push to, or merge directly into `main` or `master`.
+- NEVER run destructive commands (`git push --force`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git restore .`, `rm -rf`) without explicit user confirmation.
+- NEVER stage or commit `.env`, secrets, `CLAUDE.md`, `GEMINI.md`, `AGENTS.md`, `.agents/`, or `.claude/`.
+
+### Herdr & Parallel Agents
+- When running inside Herdr (`$HERDR_ENV=1`), launch background AI workers via `herdr-stage.py` (or `herdr-agent-tab`) so every worker appears in dynamically split Herdr tabs while focus stays on the coordinator.
+- When outside Herdr, use the `Agent` tool with `isolation: "worktree"` for Stage 2 Implementors and Blind QA.

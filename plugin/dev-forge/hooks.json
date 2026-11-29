@@ -1,0 +1,34 @@
+{
+  "dev-forge-state": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/inject-pipeline-state.py",
+        "timeout": 5
+      }
+    ]
+  },
+  "dev-forge-fast-lint": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/fast-lint.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "dev-forge-stop-guard": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/stage-exit-guard.py",
+        "timeout": 5
+      }
+    ]
+  }
+}
