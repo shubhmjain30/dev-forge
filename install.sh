@@ -225,7 +225,16 @@ append_rule_block() {
   local snippet_file="$2"
   mkdir -p "$(dirname "$target_file")"
   if [[ -f "$target_file" ]] && grep -q "dev-forge-rules-start" "$target_file"; then
-    echo "[skip] dev-forge rules already present in $target_file"
+    # Refresh in place so updated snippets reach existing installs.
+    python3 - "$target_file" "$snippet_file" << 'PY'
+import pathlib, re, sys
+target, snippet = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]).read_text(encoding="utf-8")
+block = "<!-- dev-forge-rules-start -->\n" + snippet.rstrip("\n") + "\n<!-- dev-forge-rules-end -->"
+text = target.read_text(encoding="utf-8")
+text = re.sub(r"<!-- dev-forge-rules-start -->.*?<!-- dev-forge-rules-end -->", lambda _m: block, text, count=1, flags=re.S)
+target.write_text(text, encoding="utf-8")
+PY
+    echo "[ok] Refreshed dev-forge rules in $target_file"
   else
     {
       echo ""
@@ -397,6 +406,18 @@ for f in sorted(src_dir.glob("*.md")):
     (dst_dir / f.name).write_text(txt, encoding="utf-8")
 PY
   echo "[ok] Installed Herdr hc templates -> $TPL_DST"
+
+  # Visible stage tabs come from herdr-auto-tabs (optional dependency: its
+  # shared library drives herdr-stage.py, and `herdr-agent-tab --check` gates
+  # Herdr mode in the skills). Never fetched automatically; just reported.
+  HAT_LIB="${HERDR_TABS_LIB:-$HOME/.local/share/herdr-auto-tabs}/herdr_tabs.py"
+  if [[ -f "$HAT_LIB" ]] && command -v herdr-agent-tab >/dev/null 2>&1; then
+    echo "[ok] herdr-auto-tabs found ($HAT_LIB): visible Herdr stage tabs enabled"
+  else
+    echo "[note] herdr-auto-tabs is not installed, so dev-forge will use its non-Herdr (Agent tool) path."
+    echo "       For visible Herdr stage tabs, install it from a tagged release:"
+    echo "         git clone --branch <tag> https://github.com/shubhmjain30/herdr-auto-tabs.git && ./herdr-auto-tabs/install.sh"
+  fi
 
   MOD_DST="$HOME/.config/herdr-app/mods/vscode-links"
   mkdir -p "$MOD_DST"

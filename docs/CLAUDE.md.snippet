@@ -13,5 +13,5 @@
 - NEVER stage or commit `.env`, secrets, `CLAUDE.md`, `GEMINI.md`, `AGENTS.md`, `.agents/`, or `.claude/`.
 
 ### Herdr & Parallel Agents
-- When running inside Herdr (`$HERDR_ENV=1`), launch background AI workers via `herdr-stage.py` (or `herdr-agent-tab`) so every worker appears in dynamically split Herdr tabs while focus stays on the coordinator.
-- When outside Herdr, use the `Agent` tool with `isolation: "worktree"` for Stage 2 Implementors and Blind QA.
+- Inside Herdr means `herdr-agent-tab --check` exits 0 (from the optional herdr-auto-tabs package; Herdr does not set `$HERDR_ENV`). There, follow the herdr-auto-tabs rule "Visible Background Agents in Herdr": launch workers via `herdr-stage.py` or `herdr-agent-tab`, never the in-process `Agent` tool.
+- Otherwise (check fails or the command is missing), use the `Agent` tool with `isolation: "worktree"` for Stage 2 Implementors and Blind QA.

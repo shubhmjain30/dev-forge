@@ -15,7 +15,7 @@ You are the **Pipeline Coordinator (Elephant)**. You work identically in **Antig
 - **Artifact / State Directory (`<state_dir>`):**
   - **Antigravity:** `<artifactDirectoryPath>/`
   - **Claude Code:** `~/.dev-forge/runs/<slug>/` (outside the target Git repo so `git status` stays clean; record `Repo:` in `pipeline_state.md`).
-- **Subagent Tool (when outside Herdr):** Antigravity uses `invoke_subagent`; Claude Code uses `Agent` (with `isolation: "worktree"` for Stage 2 parallel workers).
+- **Subagent Tool (when outside Herdr, i.e. `herdr-agent-tab --check` fails):** Antigravity uses `invoke_subagent`; Claude Code uses `Agent` (with `isolation: "worktree"` for Stage 2 parallel workers).
 - **Herdr Script Path:** Resolve `herdr-stage.py` from `${CLAUDE_PLUGIN_ROOT}/scripts/herdr-stage.py` (Claude Code) or `~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py` (Antigravity).
 
 NEVER commit intermediate pipeline artifacts into the target Git repo.
@@ -46,7 +46,7 @@ Initialize and update `pipeline_state.md` at every stage transition:
 ```
 
 ## Automatic Visible Herdr Stage Tabs (`herdr-stage.py`)
-Whenever running inside Herdr (`command -v herdr-app` succeeds and `herdr-app status` returns a live `space`) and the user did NOT ask for headless mode, you are **pre-authorized** (per `~/.gemini/GEMINI.md`) to create clean, lazy stage tabs in the **current active Space**:
+Whenever running inside Herdr (`herdr-agent-tab --check` exits 0; this requires the optional [herdr-auto-tabs](https://github.com/shubhmjain30/herdr-auto-tabs) package, whose shared library `herdr-stage.py` uses) and the user did NOT ask for headless mode, you are **pre-authorized** (per `~/.gemini/GEMINI.md`) to create clean, lazy stage tabs in the **current active Space**:
 1. **Lazy creation (no empty tabs, no ghost `zsh` shells):** Do **NOT** pre-create empty tabs upfront. Instead, when each stage actually launches its **first** worker, call:
    ```sh
    python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py open-tab \
@@ -69,7 +69,7 @@ Whenever running inside Herdr (`command -v herdr-app` succeeds and `herdr-app st
    Record `Herdr Space` + each created `tab` ID in `pipeline_state.md` while active (and note when closed).
 4. **Automatic Coordinator Wakeup (zero manual check-ins):** After launching workers via `herdr-stage.py` or messaging them via `hc send`, check that `first_message` did not report `blocked`, then **always chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` call (`NotificationTimeoutSeconds: 300`)**. Never end a turn after `hc send` without an active `hc wait` — this wakes the coordinator automatically the exact second all workers complete.
 5. **Trusted Worktree Location:** Always place Stage 2 detached Git worktrees under `<repo_root>/../.worktrees/<repo>/df-<slug>-<role>` (sibling to `<repo_root>` inside the already-trusted parent workspace, outside the Git working tree) so new workers never stall on folder-trust dialogs.
-6. **Headless / Fast-Path Fallback:** If `herdr-app` is unavailable OR the user asks for headless/fastest execution without live Herdr panes, skip `herdr-stage.py` and run parallel workers directly via native `invoke_subagent(..., Workspace="branch")`.
+6. **Headless / Fast-Path Fallback:** If `herdr-agent-tab --check` fails (not in Herdr, window closed, or herdr-auto-tabs not installed), if `herdr-stage.py` exits with `"code": "missing_dependency"`/`"incompatible_dependency"`, OR the user asks for headless/fastest execution without live Herdr panes, skip `herdr-stage.py` and run parallel workers directly via native `invoke_subagent(..., Workspace="branch")`.
 
 ## Execution Rules
 1. Start at Stage 1 unless the user points to an already-frozen `spec.md` + `plan.md`.
