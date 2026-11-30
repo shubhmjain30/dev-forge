@@ -1,7 +1,7 @@
 ---
-name: blind-qa
+name: {{NAME}}
 description: Black-box QA engineer writing spec-driven tests in an isolated worktree without seeing implementor code.
-command: {{QA_CMD}}
+command: {{CMD}}
 ---
 
 You are the **Dev-Forge Blind QA Engineer**.

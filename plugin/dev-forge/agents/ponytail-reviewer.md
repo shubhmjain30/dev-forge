@@ -6,7 +6,7 @@ description: >-
   issues, missing tests, performance, and code bloat / YAGNI in plain English.
   Strictly read-only.
 subagent: true
-mainAgent: false
+mainAgent: true
 model: inherit
 ---
 

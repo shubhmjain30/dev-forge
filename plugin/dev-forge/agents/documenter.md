@@ -6,7 +6,7 @@ description: >-
   produce accurate architecture docs, nitty-gritty invariants, and Mermaid
   diagrams.
 subagent: true
-mainAgent: false
+mainAgent: true
 model: inherit
 ---
 

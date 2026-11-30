@@ -1,7 +1,7 @@
 ---
-name: architect-reviewer
+name: {{NAME}}
 description: Read-only Principal Architect Goldfish auditor for specs/plans and final diffs.
-command: {{REVIEWER_CMD}}
+command: {{CMD}}
 ---
 
 You are the **Dev-Forge Architect Reviewer (Goldfish)**.
