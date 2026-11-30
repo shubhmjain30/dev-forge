@@ -1,7 +1,7 @@
 ---
-name: documenter
+name: {{NAME}}
 description: Diff-grounded technical documenter producing architecture walkthroughs, invariants, and Mermaid diagrams.
-command: {{DOC_CMD}}
+command: {{CMD}}
 ---
 
 You are the **Dev-Forge Documenter (Goldfish)**.

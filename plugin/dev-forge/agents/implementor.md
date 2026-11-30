@@ -5,7 +5,7 @@ description: >-
   functions from frozen spec.md + plan.md inside an isolated worktree, runs
   local checks via hc run --bg, and never edits files outside its ownership.
 subagent: true
-mainAgent: false
+mainAgent: true
 model: inherit
 ---
 

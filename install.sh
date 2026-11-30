@@ -161,11 +161,50 @@ INSTALL_UPSTREAM_PLUGINS="$(normalize_bool "$INSTALL_UPSTREAM_PLUGINS")"
 INSTALL_HERDR="$(normalize_bool "$INSTALL_HERDR")"
 APPEND_RULES="$(normalize_bool "$APPEND_RULES")"
 
-REVIEWER_CMD="$(build_worker_cmd "$WORKER_CLI" "$REVIEWER_MODEL")"
-QA_CMD="$(build_worker_cmd "$WORKER_CLI" "$QA_MODEL")"
-PONYTAIL_CMD="$(build_worker_cmd "$WORKER_CLI" "$PONYTAIL_MODEL")"
-IMPL_CMD="$(build_worker_cmd "$WORKER_CLI" "$IMPL_MODEL")"
-DOC_CMD="$(build_worker_cmd "$WORKER_CLI" "$DOC_MODEL")"
+ROLES=(architect-reviewer blind-qa ponytail-reviewer implementor documenter)
+
+# Model pin for a role in a given worker CLI. --<role>-model flags apply to
+# the --worker-cli harness; any other harness gets its own tier defaults.
+role_model() {
+  local cli="$1" role="$2" override=""
+  if [[ "$cli" == "$WORKER_CLI" ]]; then
+    case "$role" in
+      architect-reviewer) override="$REVIEWER_MODEL" ;;
+      blind-qa)           override="$QA_MODEL" ;;
+      ponytail-reviewer)  override="$PONYTAIL_MODEL" ;;
+      implementor)        override="$IMPL_MODEL" ;;
+      documenter)         override="$DOC_MODEL" ;;
+    esac
+  fi
+  if [[ -n "$override" ]]; then echo "$override"; return 0; fi
+  case "$cli:$role" in
+    claude:implementor) echo "sonnet" ;;
+    claude:documenter)  echo "haiku" ;;
+    claude:*)           echo "opus" ;;
+    agy:implementor)    echo "gemini-4-hydrogen-high" ;;
+    agy:documenter)     echo "gemini-4-hydrogen-medium" ;;
+    agy:*)              echo "gemini-4-carbon-high" ;;
+    *)                  echo "" ;;
+  esac
+}
+
+# Worker command for a role: claude/agy start their own dev-forge role agent
+# (df-<role>); other CLIs (codex, pi) have no dev-forge agents, so plain CLI.
+build_role_cmd() {
+  local cli="$1" role="$2" base
+  base="$(build_worker_cmd "$cli" "$(role_model "$cli" "$role")")"
+  case "$cli" in
+    claude) echo "${base/claude/claude --agent dev-forge:df-$role}" ;;
+    agy)    echo "${base/agy/agy --agent df-$role}" ;;
+    *)      echo "$base" ;;
+  esac
+}
+
+REVIEWER_CMD="$(build_role_cmd "$WORKER_CLI" architect-reviewer)"
+QA_CMD="$(build_role_cmd "$WORKER_CLI" blind-qa)"
+PONYTAIL_CMD="$(build_role_cmd "$WORKER_CLI" ponytail-reviewer)"
+IMPL_CMD="$(build_role_cmd "$WORKER_CLI" implementor)"
+DOC_CMD="$(build_role_cmd "$WORKER_CLI" documenter)"
 
 INSTALL_AGY=false
 INSTALL_CLAUDE=false
@@ -175,7 +214,9 @@ INSTALL_CLAUDE=false
 echo ""
 echo "=== Configuration Summary ==="
 echo "  Target harness:          $HARNESS"
-echo "  Worker CLI (Herdr):      $WORKER_CLI"
+echo "  Worker CLI (Herdr):      $WORKER_CLI (fallback; workers follow the orchestrating harness)"
+[[ "$INSTALL_CLAUDE" == "true" ]] && echo "  Claude role templates:   <role>-claude (claude --agent dev-forge:df-<role>)"
+[[ "$INSTALL_AGY" == "true" ]] && echo "  Antigravity templates:   <role>-agy (agy --agent df-<role>)"
 echo "  Architect Reviewer cmd:  $REVIEWER_CMD"
 echo "  Blind QA cmd:            $QA_CMD"
 echo "  Ponytail Reviewer cmd:   $PONYTAIL_CMD"
@@ -203,7 +244,7 @@ if [[ "$DRY_RUN" == "true" ]]; then
     [[ "$INSTALL_UPSTREAM_PLUGINS" == "true" ]] && echo "  - Claude Code deps:   ~/.claude/plugins/{egm,ponytail} (if missing)"
     [[ "$APPEND_RULES" == "true" ]] && echo "  - Claude Code rules:  append docs/CLAUDE.md.snippet to ~/.claude/CLAUDE.md"
   fi
-  [[ "$INSTALL_HERDR" == "true" ]] && echo "  - Herdr:              ~/.config/herdr-core/templates/*.md + ~/.config/herdr-app/mods/vscode-links/"
+  [[ "$INSTALL_HERDR" == "true" ]] && echo "  - Herdr:              ~/.config/herdr-core/templates/<role>{,-claude,-agy}.md + ~/.config/herdr-app/mods/vscode-links/"
   exit 0
 fi
 
@@ -388,22 +429,24 @@ fi
 if [[ "$INSTALL_HERDR" == "true" ]]; then
   TPL_DST="$HOME/.config/herdr-core/templates"
   mkdir -p "$TPL_DST"
-  python3 - "$SCRIPT_DIR/herdr-templates" "$TPL_DST" \
-    "$REVIEWER_CMD" "$QA_CMD" "$PONYTAIL_CMD" "$IMPL_CMD" "$DOC_CMD" << 'PY'
+  # Per role: <role>-claude / <role>-agy for each installed harness (each starts
+  # that harness's own df-<role> agent; herdr-stage.py picks the one matching
+  # the orchestrating harness), plus a plain <role> fallback for --worker-cli.
+  TPL_SPECS=()
+  for role in "${ROLES[@]}"; do
+    TPL_SPECS+=("$role|$role|$(build_role_cmd "$WORKER_CLI" "$role")")
+    if [[ "$INSTALL_CLAUDE" == "true" ]]; then TPL_SPECS+=("$role-claude|$role|$(build_role_cmd claude "$role")"); fi
+    if [[ "$INSTALL_AGY" == "true" ]]; then TPL_SPECS+=("$role-agy|$role|$(build_role_cmd agy "$role")"); fi
+  done
+  python3 - "$SCRIPT_DIR/herdr-templates" "$TPL_DST" "${TPL_SPECS[@]}" << 'PY'
 import pathlib, sys
 src_dir, dst_dir = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-repls = {
-    "{{REVIEWER_CMD}}": sys.argv[3],
-    "{{QA_CMD}}": sys.argv[4],
-    "{{PONYTAIL_CMD}}": sys.argv[5],
-    "{{IMPL_CMD}}": sys.argv[6],
-    "{{DOC_CMD}}": sys.argv[7],
-}
-for f in sorted(src_dir.glob("*.md")):
-    txt = f.read_text(encoding="utf-8")
-    for k, v in repls.items():
-        txt = txt.replace(k, v)
-    (dst_dir / f.name).write_text(txt, encoding="utf-8")
+for spec in sys.argv[3:]:
+    name, src, cmd = spec.split("|", 2)
+    txt = (src_dir / f"{src}.md").read_text(encoding="utf-8")
+    txt = txt.replace("{{NAME}}", name).replace("{{CMD}}", cmd)
+    (dst_dir / f"{name}.md").write_text(txt, encoding="utf-8")
+    print(f"       {name:<28} {cmd}")
 PY
   echo "[ok] Installed Herdr hc templates -> $TPL_DST"
 

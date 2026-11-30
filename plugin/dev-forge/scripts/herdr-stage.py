@@ -12,6 +12,11 @@ Subcommands (interface unchanged):
   add-pane   Another parallel worker split into an existing stage tab
              (balanced: 50|50 -> 50 | 25/25 -> 2x2 -> ...).
   close-tab  Close a finished stage tab and remove its hc worker records.
+
+Workers follow the orchestrating harness: `--template implementor` launched
+from Claude Code runs the `implementor-claude` template (claude --agent
+dev-forge:df-implementor); from Antigravity, `implementor-agy` (agy --agent
+df-implementor). Override with --harness or DEV_FORGE_WORKER_HARNESS.
 """
 from __future__ import annotations
 
@@ -45,6 +50,49 @@ def _import_herdr_tabs():
     return herdr_tabs
 
 
+HARNESS_APPS = {
+    "claude": {"claude", "claude-code"},
+    "agy": {"agy", "antigravity"},
+}
+
+
+def detect_harness(ht) -> str:
+    """Which harness is orchestrating: 'claude', 'agy', or '' if unknown.
+
+    Primary signal: the program in the calling hc terminal ($HC_TERMINAL_ID),
+    which works for every harness. Fallback: Claude Code's CLAUDECODE=1.
+    """
+    term = os.environ.get("HC_TERMINAL_ID", "")
+    if term:
+        try:
+            info = ht.run_json(["hc", "get", term, "--json"], timeout=5)
+        except ht.HerdrError:
+            info = {}
+        seen = {
+            str((info.get("status") or {}).get("app") or "").lower(),
+            str((info.get("foreground") or {}).get("name") or "").lower(),
+        }
+        for harness, apps in HARNESS_APPS.items():
+            if seen & apps:
+                return harness
+    if os.environ.get("CLAUDECODE") == "1":
+        return "claude"
+    return ""
+
+
+def resolve_template(ht, template: str, harness: str) -> str:
+    """Map a role template to its harness-specific variant (<role>-claude /
+    <role>-agy) when installed; otherwise keep the plain fallback template."""
+    if not template or not harness:
+        return template
+    try:
+        names = {t.get("name") for t in ht.run_json(["hc", "templates", "--json"]).get("templates", [])}
+    except ht.HerdrError:
+        return template
+    candidate = f"{template}-{harness}"
+    return candidate if candidate in names else template
+
+
 def _fail(code: str, message: str) -> None:
     print(json.dumps({"error": message, "code": code}), file=sys.stderr)
     sys.exit(2)
@@ -64,7 +112,12 @@ def main() -> None:
         p.add_argument("--pane-name", required=True, help="Human-readable pane title (e.g. Blind QA)")
         p.add_argument("--worker-name", required=True, help="Unique hc terminal name")
         p.add_argument("--cwd", required=True, help="Working directory / worktree path")
-        p.add_argument("--template", default="", help="hc template name (e.g. implementor, blind-qa)")
+        p.add_argument("--template", default="", help="hc role template (e.g. implementor, blind-qa); "
+                       "resolved to <role>-<harness> when that variant is installed")
+        p.add_argument("--harness", choices=("auto", "claude", "agy"),
+                       default=os.environ.get("DEV_FORGE_WORKER_HARNESS", "auto"),
+                       help="Worker harness (default: auto = the orchestrating harness; "
+                       "env DEV_FORGE_WORKER_HARNESS overrides)")
         p.add_argument("--task", default="", help="Initial prompt/brief for the template")
         p.add_argument("--cmd", nargs=argparse.REMAINDER, help="Raw command args (instead of --template)")
 
@@ -85,6 +138,9 @@ def main() -> None:
     if not space_id:
         raise ht.HerdrError("No active Herdr space found.")
 
+    harness = detect_harness(ht) if args.harness == "auto" else args.harness
+    template = resolve_template(ht, args.template, harness)
+
     with ht.keep_focus(True, orig_tab_id):
         result = ht.launch_worker(
             space_id=space_id,
@@ -94,11 +150,13 @@ def main() -> None:
             group=getattr(args, "tab_name", ""),
             tab_id=getattr(args, "tab", ""),
             force_new_tab=args.action == "open-tab",
-            template=args.template,
+            template=template,
             task=args.task,
             argv=args.cmd or (),
         )
-    print(json.dumps({k: result[k] for k in ("space", "tab", "pane", "terminal", "worker", "first_message")}))
+    out = {k: result[k] for k in ("space", "tab", "pane", "terminal", "worker", "first_message")}
+    out.update({"template": template or None, "harness": harness or None})
+    print(json.dumps(out))
 
 
 if __name__ == "__main__":

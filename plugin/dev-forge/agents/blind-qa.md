@@ -6,7 +6,7 @@ description: >-
   Interface Contracts without reading implementor code, and backs every verdict
   with real test execution output.
 subagent: true
-mainAgent: false
+mainAgent: true
 model: inherit
 ---
 

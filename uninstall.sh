@@ -6,8 +6,10 @@ rm -rf "$HOME/.gemini/config/plugins/dev-forge"
 rm -rf "$HOME/.claude/plugins/dev-forge"
 
 echo "Removing dev-forge Herdr templates..."
-for f in architect-reviewer.md blind-qa.md documenter.md implementor.md ponytail-reviewer.md; do
-  rm -f "$HOME/.config/herdr-core/templates/$f"
+for role in architect-reviewer blind-qa documenter implementor ponytail-reviewer; do
+  for suffix in "" "-claude" "-agy"; do
+    rm -f "$HOME/.config/herdr-core/templates/${role}${suffix}.md"
+  done
 done
 
 HOOKS_JSON="$HOME/.gemini/config/hooks.json"

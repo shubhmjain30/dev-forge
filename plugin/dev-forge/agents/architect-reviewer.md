@@ -7,7 +7,7 @@ description: >-
   diffs for spec drift, boundary leaks, concurrency/resource safety, and
   security vulnerabilities. Strictly read-only.
 subagent: true
-mainAgent: false
+mainAgent: true
 model: pro
 ---
 

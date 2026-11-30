@@ -52,7 +52,7 @@ flowchart TD
 | :--- | :--- | :--- |
 | **4-Stage Pipeline & Isolated Blind QA** | Full support via `invoke_subagent` (`workspace="branch"`) or Claude Code `Agent` (`isolation: "worktree"`) | Full support via interactive `hc` workers in `~/.herdr/worktrees/` |
 | **Worker Visibility** | `/agents` (Antigravity CLI), **Overview -> Subagents** (GUI), or Claude Code subagent view | Live equal-split stage tabs (`1-plan`, `2-build`, `3-review-docs`) while keeping focus on coordinator |
-| **Model & CLI Selection per Role** | Subagent tier/model frontmatter | Exact model pins per role (Neon/Carbon/Hydrogen or Opus/Sonnet/Haiku) and multi-CLI mixing (`agy`, `claude`, `codex`, `pi`) |
+| **Model & CLI Selection per Role** | Subagent tier/model frontmatter | Workers run in the **orchestrating harness** (Claude Code → `claude --agent dev-forge:df-<role>`, Antigravity → `agy --agent df-<role>`) with exact model pins per role (Opus/Sonnet/Haiku or Carbon/Hydrogen) |
 | **Slow Tests / Builds** | Standard shell tool | Persistent non-blocking `hc run --bg` terminals |
 | **Worktree File Links** | Standard terminal/GUI links | Cmd/Ctrl+Click opens exact `:line` in VS Code (new window per worktree) |
 
@@ -147,20 +147,20 @@ Antigravity automatically discovers global customizations under `~/.gemini/confi
    name: df-security-auditor
    description: Read-only security specialist auditing auth, secrets, and injection risks.
    subagent: true
-   mainAgent: false
+   mainAgent: true
    model: pro
    ---
    # Role
    ...
    ```
-   *(Tip: Omit `tools:` in frontmatter unless you verify exact tool names; misspelled tool names can hang subagents.)*
-3. **Add a matching Herdr `hc` template (optional, for visible tabs & exact model pins):**
-   Create `~/.config/herdr-core/templates/<role>.md`:
+   *(Tip: Omit `tools:` in frontmatter unless you verify exact tool names; misspelled tool names can hang subagents. `mainAgent: true` is required for `agy --agent df-<role>`, which Herdr workers use; it still works as a subagent.)*
+3. **Add matching Herdr `hc` templates (optional, for visible tabs & exact model pins):**
+   Create `~/.config/herdr-core/templates/<role>-agy.md` (and `<role>-claude.md` with `command: claude --agent dev-forge:df-<role> --model <model>` for Claude Code); `herdr-stage.py` picks the variant matching the orchestrating harness. A plain `<role>.md` is the fallback. Example:
    ```markdown
    ---
-   name: security-auditor
+   name: security-auditor-agy
    description: Read-only security specialist.
-   command: agy --model gemini-4-carbon-high
+   command: agy --agent df-security-auditor --model gemini-4-carbon-high
    ---
    ...
    ```
@@ -200,14 +200,31 @@ ALLOW_WORKTREE_WRITES = True   # Set False if you want to approve every worktree
 
 ## Model Tiering & How to Change Models
 
+### Which harness runs the workers?
+Inside Herdr, **the orchestrating harness decides**: each role runs that harness's own dev-forge agent, with the model pinned for that role. `herdr-stage.py --template <role>` detects the harness from the calling `hc` terminal (fallback: `CLAUDECODE=1`) and launches the `<role>-<harness>` template:
+
+| Role | Claude Code orchestrator (`<role>-claude`) | Antigravity orchestrator (`<role>-agy`) |
+| :--- | :--- | :--- |
+| Architect Reviewer | `claude --agent dev-forge:df-architect-reviewer --model opus` | `agy --agent df-architect-reviewer --model gemini-4-carbon-high` |
+| Blind QA | `claude --agent dev-forge:df-blind-qa --model opus` | `agy --agent df-blind-qa --model gemini-4-carbon-high` |
+| Ponytail Reviewer | `claude --agent dev-forge:df-ponytail-reviewer --model opus` | `agy --agent df-ponytail-reviewer --model gemini-4-carbon-high` |
+| Implementor | `claude --agent dev-forge:df-implementor --model sonnet` | `agy --agent df-implementor --model gemini-4-hydrogen-high` |
+| Documenter | `claude --agent dev-forge:df-documenter --model haiku` | `agy --agent df-documenter --model gemini-4-hydrogen-medium` |
+
+Templates are rendered for each installed harness (`--harness claude|antigravity|both`). Force a harness with `herdr-stage.py ... --harness claude|agy` or `DEV_FORGE_WORKER_HARNESS`. If the harness cannot be detected, the plain `<role>` template (built from `--worker-cli`) is used. `--reviewer-model`/`--qa-model`/`--ponytail-model`/`--impl-model`/`--doc-model` apply to the `--worker-cli` harness; edit the `command:` line of a `<role>-<harness>.md` template to change the other.
+
+> **First run in a new folder:** each CLI asks once whether you trust the workspace. Workers launched into an untrusted folder wait at that prompt (`hc` reports them as `blocked`). Open each CLI once in the repo (or its parent) and trust it, or keep worktrees under an already-trusted parent as the pipeline skill recommends.
+
+### Antigravity tiers
+
 The default **3-tier Gemini 4** setup balances reasoning depth, independent review diversity, and execution speed:
 
 | Tier | Role | Default Model | Config Location |
 | :--- | :--- | :--- | :--- |
 | **Neon (Think & Lead)** | Coordinator / Architect | `gemini-4-neon-xhigh` | `~/.gemini/antigravity-cli/settings.json` (or `/model`) |
-| **Carbon (Challenge & Verify)** | Architect Reviewer, Blind QA, Ponytail Reviewer | `gemini-4-carbon-high` | `~/.config/herdr-core/templates/{architect-reviewer,blind-qa,ponytail-reviewer}.md` |
-| **Hydrogen (Execute Fast)** | Implementor(s) | `gemini-4-hydrogen-high` | `~/.config/herdr-core/templates/implementor.md` |
-| **Hydrogen (Docs)** | Documenter | `gemini-4-hydrogen-medium` | `~/.config/herdr-core/templates/documenter.md` |
+| **Carbon (Challenge & Verify)** | Architect Reviewer, Blind QA, Ponytail Reviewer | `gemini-4-carbon-high` | `~/.config/herdr-core/templates/{architect-reviewer,blind-qa,ponytail-reviewer}-agy.md` |
+| **Hydrogen (Execute Fast)** | Implementor(s) | `gemini-4-hydrogen-high` | `~/.config/herdr-core/templates/implementor-agy.md` |
+| **Hydrogen (Docs)** | Documenter | `gemini-4-hydrogen-medium` | `~/.config/herdr-core/templates/documenter-agy.md` |
 
 ### Changing Models Anytime
 1. Check available model IDs on your account:
@@ -218,7 +235,7 @@ The default **3-tier Gemini 4** setup balances reasoning depth, independent revi
    ```bash
    ./install.sh --non-interactive --reviewer-model gemini-4-argon-high --impl-model gemini-4-neon-high
    ```
-3. **Option B (Edit directly):** Update the `command:` line in `~/.config/herdr-core/templates/<role>.md` (for Herdr workers), or `model: pro|flash|inherit` in `~/.gemini/config/plugins/dev-forge/agents/<role>.md` (for GUI / `invoke_subagent` fallback).
+3. **Option B (Edit directly):** Update the `command:` line in `~/.config/herdr-core/templates/<role>-<harness>.md` (for Herdr workers), or `model: pro|flash|inherit` in `~/.gemini/config/plugins/dev-forge/agents/<role>.md` (for GUI / `invoke_subagent` fallback).
 
 ---
 
@@ -241,6 +258,6 @@ When running inside **Herdr** (`herdr-agent-tab --check` exits 0, which needs [h
 ## Troubleshooting & Uninstall
 
 - **Plugin not showing up:** Start a fresh `agy` or Antigravity App conversation (plugins load at session start).
-- **Verify Herdr templates:** Run `hc templates` (should list all 5 roles).
+- **Verify Herdr templates:** Run `hc templates` (should list all 5 roles, plus `<role>-claude` / `<role>-agy` variants for each installed harness). `agy agents` should list the `df-*` role agents.
 - **Verify VS Code link mod:** Run `herdr-app check ~/.config/herdr-app/mods/vscode-links` and `herdr-app status` (confirm `"layout": "main-vscode"` and `"errors": []`).
 - **Uninstall:** Run `./uninstall.sh` to cleanly remove `dev-forge`, its Herdr templates, and the `write-permission-gate` hook entry while leaving other plugins and hooks untouched.
