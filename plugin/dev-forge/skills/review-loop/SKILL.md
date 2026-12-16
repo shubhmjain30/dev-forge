@@ -25,10 +25,10 @@ Compute the full feature diff against base branch (`git diff <base>...HEAD` + un
   Record `TAB_REVIEW` in `pipeline_state.md`. Immediately chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` (`NotificationTimeoutSeconds: 300`) so the coordinator wakes up automatically when both reviewers finish. Once both reports have been read, close the tab via `python3 "$DF_STAGE" close-tab --tab "$TAB_REVIEW"`.
 - **Outside Herdr (`herdr-agent-tab --check` fails or is not installed; Antigravity GUI / Claude Code fallback)**: Spawn `df-ponytail-reviewer` and `df-architect-reviewer` (`Mode: CODE_REVIEW`) in parallel via `invoke_subagent` (Antigravity) or `Agent` (Claude Code).
 
-1. **Ponytail Reviewer**: Reviews diff + connected callers + tests for bugs, security holes, scale/load issues, missing tests, speed, and **code bloat / YAGNI** (`Lean: -N lines possible`).
-2. **Architect Reviewer**: Reviews diff against frozen `spec.md` + `plan.md` for **spec drift**, architectural boundary leaks, blast radius, concurrency/resource leaks, and security.
+1. **Ponytail Reviewer**: Reviews diff + connected callers/producers + tests for bugs, null/merge/decode traps, silent drops, failure-path chaos, dead SQL/filter predicates, missing tests, speed, diff noise, and **code bloat / YAGNI** (`Lean: -N lines possible`).
+2. **Architect Reviewer**: Reviews diff against frozen `spec.md` + `plan.md` + PR/ticket claims for **spec/claim drift**, **single source of truth & end-to-end wiring** (including across open stacked PRs), shared-utility blast radius, schema/dependency rollout safety, concurrency/resource leaks, and security/PII.
 
-Pass both reviewers the **Settled Findings Ledger** so already-accepted trade-offs are not re-opened, and note that Stage 2 already verified lint/tests so read-only reviewers do not kick off slow or networked test suites.
+Pass both reviewers the **Settled Findings Ledger**, any **draft PR claims / ticket AC**, and any **related open stacked PR context** (so they can catch claim-vs-code contradictions and divergent parallel paths without re-opening settled trade-offs). Note that Stage 2 already verified lint/tests so read-only reviewers do not kick off slow or networked test suites.
 
 ## Step 2: Synthesize & Human Decision Gate
 1. Deduplicate findings across both reviewers into `<artifactDirectoryPath>/code_review_report.md` grouped by:

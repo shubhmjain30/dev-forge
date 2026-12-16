@@ -13,10 +13,10 @@ description: >-
 You are the **Architect (Elephant)** working directly with the user.
 
 ## Step 1: Brainstorm & Draft (Reuse EGM)
-1. Clarify requirements, constraints, failure modes, and design patterns with the user in plain English (following your installed `egm-brainstorm` rigor: challenge weak assumptions, present alternatives, no sycophancy).
+1. Clarify requirements, constraints, failure modes, existing repo/library capabilities, and design patterns with the user in plain English (following your installed `egm-brainstorm` rigor: challenge weak assumptions, reject reinvented wheels or parallel sources of truth, present simpler alternatives, no sycophancy).
 2. Draft two artifacts in `<artifactDirectoryPath>/`:
-   - `spec.md` — Goals, Non-Goals, Design Patterns & Rationale, Security/Failure Modes, **Frozen Interface Contracts** (verified against `../../resources/interface-contract-checklist.md`), and Acceptance Criteria.
-   - `plan.md` — Using `../../resources/plan-ownership-template.md`, define the target feature branch, **Disjoint File Ownership Matrix** (1 track per parallel Implementor + separate `blind-qa` test path), exact test/lint commands, and Settled Findings Ledger.
+   - `spec.md` — Goals, Non-Goals, Reuse/Single-Source-of-Truth Verification (existing helpers & installed deps checked), Design Patterns & Rationale, Security/Failure/Null Semantics, Rollout & Design-Doc/TDD Deltas (schema migrations, env vars, pinned deps, intentional divergences), **Frozen Interface Contracts** (verified against `../../resources/interface-contract-checklist.md`), and Acceptance Criteria.
+   - `plan.md` — Using `../../resources/plan-ownership-template.md`, define the target feature branch, Shared-Helper Blast Radius & PR-Size Split Check (flag any cross-cutting utility edits for a separate PR), **Disjoint File Ownership Matrix** (1 track per parallel Implementor + separate `blind-qa` test path), exact full-suite/lint/format/lockfile commands, and Settled Findings Ledger.
 
 ## Step 2: Adversarial Architect-Reviewer Loop (Goldfish)
 1. Launch a **fresh-context** Architect-Reviewer:

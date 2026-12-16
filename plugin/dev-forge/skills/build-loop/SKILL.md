@@ -39,7 +39,8 @@ description: >-
 
 ## Step 2: Integrate & Verify
 1. Once all Implementors and Blind QA finish, integrate Implementor changes and Blind QA tests onto the feature branch (asking user approval for git merge/commit commands as required by global hooks).
-2. Run the full test suite and linter via `hc run --bg --name lead-verify <test_cmd>` -> `hc wait lead-verify` -> `hc read lead-verify --lines 120` -> `hc rm lead-verify` (inside Herdr; otherwise run it directly in the shell).
+2. Run the **full** project test suite (including non-CI/experimental suites), linter, formatter check (e.g., `ruff format --check` or equivalent), and dependency/lockfile check (e.g., `uv lock --check` if dependencies changed) via `hc run --bg --name lead-verify <verify_cmd>` -> `hc wait lead-verify` -> `hc read lead-verify --lines 120` -> `hc rm lead-verify` (inside Herdr; otherwise run it directly in the shell).
+3. Inspect `git status -s` and `git diff <base>...HEAD --stat` to confirm zero stray generated artifacts (e.g., reports/JUnit XML), zero unrelated import/format churn, and PR diff size within repo limits.
 
 ## Step 3: Bounded Fix Loop (Max 3 Rounds)
 If any tests fail:
