@@ -143,11 +143,13 @@ if [[ "$NON_INTERACTIVE" == "false" && -t 0 ]]; then
   PONYTAIL_MODEL="$(prompt_val "Ponytail Reviewer model" "$PONYTAIL_MODEL")"
   IMPL_MODEL="$(prompt_val "Implementor model" "$IMPL_MODEL")"
   DOC_MODEL="$(prompt_val "Documenter model" "$DOC_MODEL")"
-  ALLOW_ARTIFACT_WRITES="$(prompt_val "Auto-allow writes in artifact directory (true|false)" "$ALLOW_ARTIFACT_WRITES")"
-  ALLOW_WORKTREE_WRITES="$(prompt_val "Auto-allow writes in isolated Git/Herdr worktrees (true|false)" "$ALLOW_WORKTREE_WRITES")"
   INSTALL_UPSTREAM_PLUGINS="$(prompt_val "Install upstream egm + ponytail plugins if missing (true|false)" "$INSTALL_UPSTREAM_PLUGINS")"
   INSTALL_HERDR="$(prompt_val "Install Herdr hc templates + vscode-links mod (true|false)" "$INSTALL_HERDR")"
   INSTALL_SAFETY_HOOK="$(prompt_val "Opt in to GLOBAL safety gate (asks before every main-repo file write, and blocks rm -rf, git reset --hard, force-push and commits/pushes to main/master, in ALL sessions) (true|false)" "$INSTALL_SAFETY_HOOK")"
+  if [[ "$(normalize_bool "$INSTALL_SAFETY_HOOK")" == "true" ]]; then
+    ALLOW_ARTIFACT_WRITES="$(prompt_val "Auto-allow writes in artifact directory (true|false)" "$ALLOW_ARTIFACT_WRITES")"
+    ALLOW_WORKTREE_WRITES="$(prompt_val "Auto-allow writes in isolated Git/Herdr worktrees (true|false)" "$ALLOW_WORKTREE_WRITES")"
+  fi
   APPEND_RULES="$(prompt_val "Append recommended rules to global GEMINI.md / CLAUDE.md (true|false)" "$APPEND_RULES")"
 else
   if [[ -z "$WORKER_CLI" ]]; then

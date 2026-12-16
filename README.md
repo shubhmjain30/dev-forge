@@ -79,10 +79,9 @@ cd dev-forge
 The installer interactively prompts you (with sensible defaults) for:
 - Worker CLI (`agy` | `claude` | `codex` | `pi`)
 - Model per role (Architect Reviewer, Blind QA, Ponytail Reviewer, Implementor, Documenter)
-- Permission gate booleans (`ALLOW_ARTIFACT_WRITES`, `ALLOW_WORKTREE_WRITES`)
 - Whether to clone upstream plugins (`egm` + `ponytail`)
 - Whether to install Herdr templates + `vscode-links` mod
-- Whether to opt in to the global safety hook (default: no)
+- Whether to opt in to the global safety hook (default: no; if yes, `ALLOW_ARTIFACT_WRITES` / `ALLOW_WORKTREE_WRITES`)
 - Whether to append recommended rules (`docs/GEMINI.md.snippet`) to `~/.gemini/GEMINI.md`
 
 ### 2. Non-Interactive / Scripted Install (All Flags)
@@ -191,7 +190,7 @@ Hooks are split cleanly into **global safety hooks** and **plugin workflow hooks
 | **Scoped `allow`** | Configurable booleans | Writes inside `artifactDirectoryPath` (`ALLOW_ARTIFACT_WRITES`) and isolated Git/`~/.herdr/worktrees/` worktrees (`ALLOW_WORKTREE_WRITES`). Sensitive files (`.env`, `GEMINI.md`, etc.) are **never** auto-allowed. |
 | **Default `force_ask`** | Prompts user | All main-repo `write_file`/`edit_file` calls, `git commit`/`push`/`merge`/`rebase`, and mutating MCP calls. |
 
-**Toggling booleans after install:** Edit lines 9–10 of `~/.gemini/config/hooks/write-permission-gate.sh` (or re-run `./install.sh --non-interactive --allow-worktree-writes false`):
+**Toggling booleans after install:** Edit lines 9–10 of `~/.gemini/config/hooks/write-permission-gate.sh` (or re-run `./install.sh --non-interactive --install-safety-hook true --allow-worktree-writes false`):
 ```python
 ALLOW_ARTIFACT_WRITES = True
 ALLOW_WORKTREE_WRITES = True   # Set False if you want to approve every worktree file edit manually

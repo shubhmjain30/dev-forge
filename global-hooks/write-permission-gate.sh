@@ -170,7 +170,7 @@ def main() -> None:
                 "reason": f"Destructive command blocked by global guardrail: {cmd}"
             }))
             return
-        if STAGING_SENSITIVE_RE.search(cmd):
+        if any(re.match(r"git\s+add\b", s) for s in segments) and STAGING_SENSITIVE_RE.search(cmd):
             print(json.dumps({
                 "decision": "deny",
                 "reason": "Staging secrets or local AI config files (.env, GEMINI.md, AGENTS.md, .agents/, .claude/) is blocked."

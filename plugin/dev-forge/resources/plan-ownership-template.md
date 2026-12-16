@@ -11,11 +11,16 @@
 | `impl-<area-2>` | `df/<slug>/impl-<area-2>` | `path/to/file_b.py` | `spec.md`, existing interfaces |
 | `blind-qa` | `df/<slug>/qa` | `tests/test_<slug>.py` | `spec.md` + Frozen Interface Contract ONLY (NO impl code) |
 
-## 3. Task DAG & Verification Commands
-- **Unit / Black-Box Test Command:** `<command>`
-- **Lint / Typecheck Command:** `<command>`
+## 3. Blast Radius, Rollout & Design-Doc Deltas
+- **Shared Utilities Touched & Existing Callers:** `<none, or file:symbol -> list of callers / separate PR>`
+- **Schema / Infra / Dependency Rollout:** `<DB migrations, env vars, lockfile/pinned deps, or None>`
+- **Intentional TDD / ADR / Ticket Deltas:** `<None, or concrete divergence + rationale>`
+
+## 4. Task DAG & Verification Commands
+- **Unit / Black-Box Test Command (full suite, incl. non-CI/experimental):** `<command>`
+- **Lint / Format / Lockfile Command:** `<command>`
 - **Merge Order:** Merge `impl-*` tracks -> merge `blind-qa` tests -> run full suite.
 
-## 4. Settled Findings Ledger
+## 5. Settled Findings Ledger
 | Finding ID | Stage | Resolution (`CONTESTED` / `ACCEPTED_RISK`) | Rationale |
 | :--- | :--- | :--- | :--- |
