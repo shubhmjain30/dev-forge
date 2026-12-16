@@ -188,7 +188,7 @@ def main() -> None:
         if any(DESTRUCTIVE_CMD_RE.match(s) for s in segments):
             emit("deny", f"Destructive command blocked by dev-forge guardrail: {cmd}")
             return
-        if STAGING_SENSITIVE_RE.search(cmd):
+        if any(re.match(r"git\s+add\b", s) for s in segments) and STAGING_SENSITIVE_RE.search(cmd):
             emit("deny", "Staging secrets or local AI config files (.env, GEMINI.md, CLAUDE.md, AGENTS.md, .agents/, .claude/) is blocked.")
             return
         if any(re.match(r"(git\s+(commit|push|merge|rebase|reset|clean|checkout\s+-b|branch\s+-[dD])|rm\s+-r)", s) for s in segments):
