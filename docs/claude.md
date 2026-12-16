@@ -12,7 +12,7 @@
 
 By default, `--harness claude` configures:
 - **Plugin:** `~/.claude/plugins/dev-forge/` (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, 6 agent adapters, 5 skills, Claude Code hooks)
-- **Global Safety Hook:** `~/.claude/hooks/claude-write-permission-gate.py` (safely merged into `~/.claude/settings.json`)
+- **Global Safety Hook (opt-in, `--install-safety-hook true`):** `~/.claude/hooks/claude-write-permission-gate.py` (safely merged into `~/.claude/settings.json`; applies to every Claude Code session)
 - **Herdr `hc` Templates (when `--install-herdr true`):**
   - Architect Reviewer / Blind QA / Ponytail Reviewer -> `claude --model opus`
   - Implementor(s) -> `claude --model sonnet`

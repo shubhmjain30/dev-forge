@@ -17,7 +17,7 @@ ALLOW_ARTIFACT_WRITES="true"
 ALLOW_WORKTREE_WRITES="true"
 INSTALL_UPSTREAM_PLUGINS="true"
 INSTALL_HERDR="true"
-INSTALL_SAFETY_HOOK="true"
+INSTALL_SAFETY_HOOK="false"
 APPEND_RULES="false"
 
 usage() {
@@ -42,8 +42,10 @@ Options:
   --allow-worktree-writes <bool>    Auto-allow writes inside isolated worktrees (true|false, default: true)
   --install-upstream-plugins <bool> Clone egm + ponytail plugins if missing (true|false, default: true)
   --install-herdr <bool>            Install hc templates + vscode-links Herdr mod (true|false, default: true)
-  --install-safety-hook <bool>      Install the GLOBAL write-permission gate (PreToolUse hook that asks before
-                                    main-repo writes in every session, not only dev-forge) (true|false, default: true)
+  --install-safety-hook <bool>      Opt in to the GLOBAL write-permission gate: a PreToolUse hook that, in EVERY
+                                    session (not only dev-forge), asks before main-repo file writes and blocks
+                                    rm -rf, git reset --hard, force-push and commits/pushes to main/master
+                                    (true|false, default: false)
   --append-gemini-rules <bool>      Append recommended rules to ~/.gemini/GEMINI.md and/or ~/.claude/CLAUDE.md (default: false)
   --append-rules <bool>             Alias for --append-gemini-rules
   -h, --help                        Show this help message
@@ -145,7 +147,7 @@ if [[ "$NON_INTERACTIVE" == "false" && -t 0 ]]; then
   ALLOW_WORKTREE_WRITES="$(prompt_val "Auto-allow writes in isolated Git/Herdr worktrees (true|false)" "$ALLOW_WORKTREE_WRITES")"
   INSTALL_UPSTREAM_PLUGINS="$(prompt_val "Install upstream egm + ponytail plugins if missing (true|false)" "$INSTALL_UPSTREAM_PLUGINS")"
   INSTALL_HERDR="$(prompt_val "Install Herdr hc templates + vscode-links mod (true|false)" "$INSTALL_HERDR")"
-  INSTALL_SAFETY_HOOK="$(prompt_val "Install GLOBAL write-permission gate (asks before main-repo writes in ALL sessions) (true|false)" "$INSTALL_SAFETY_HOOK")"
+  INSTALL_SAFETY_HOOK="$(prompt_val "Opt in to GLOBAL safety gate (asks before every main-repo file write, and blocks rm -rf, git reset --hard, force-push and commits/pushes to main/master, in ALL sessions) (true|false)" "$INSTALL_SAFETY_HOOK")"
   APPEND_RULES="$(prompt_val "Append recommended rules to global GEMINI.md / CLAUDE.md (true|false)" "$APPEND_RULES")"
 else
   if [[ -z "$WORKER_CLI" ]]; then
@@ -336,9 +338,10 @@ data["write-permission-gate"] = {
 hooks_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PY
   echo "[ok] Installed Antigravity gate hook -> $GATE_DST (merged into $HOOKS_JSON)"
-  echo "     Note: this gate is GLOBAL: every agy session asks before main-repo writes. Re-run with --install-safety-hook false to skip it."
+  echo "     Note: this gate is GLOBAL (every agy session). Remove it with ./uninstall.sh."
   else
-    echo "[skip] Global write-permission gate (Antigravity): --install-safety-hook false"
+    echo "[skip] Global safety gate (Antigravity): opt in with --install-safety-hook true"
+    [[ -f "$HOME/.gemini/config/hooks/write-permission-gate.sh" ]] && echo "       (an existing gate from a previous install is left in place; ./uninstall.sh removes it)"
   fi
 
   if [[ "$INSTALL_UPSTREAM_PLUGINS" == "true" ]]; then
@@ -406,9 +409,10 @@ hooks["PreToolUse"] = pre
 settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PY
   echo "[ok] Installed Claude Code gate hook -> $CLAUDE_GATE_DST (merged into $CLAUDE_SETTINGS)"
-  echo "     Note: this gate is GLOBAL: every claude session asks before main-repo writes. Re-run with --install-safety-hook false to skip it."
+  echo "     Note: this gate is GLOBAL (every claude session). Remove it with ./uninstall.sh."
   else
-    echo "[skip] Global write-permission gate (Claude Code): --install-safety-hook false"
+    echo "[skip] Global safety gate (Claude Code): opt in with --install-safety-hook true"
+    [[ -f "$HOME/.claude/hooks/claude-write-permission-gate.py" ]] && echo "       (an existing gate from a previous install is left in place; ./uninstall.sh removes it)"
   fi
 
   if [[ "$INSTALL_UPSTREAM_PLUGINS" == "true" ]]; then
