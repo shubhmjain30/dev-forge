@@ -270,6 +270,24 @@ p.write_text(text, encoding="utf-8")
 PY
 }
 
+# True if Claude Code already has plugin "$1" installed (from any marketplace) or a
+# marketplace named "$1". If the CLI output can't be read, assume it is there.
+claude_has_plugin() {
+  local plugins markets
+  plugins="$(claude plugin list --json 2>/dev/null)" || return 0
+  markets="$(claude plugin marketplace list --json 2>/dev/null)" || return 0
+  python3 - "$1" "$plugins" "$markets" << 'PY'
+import json, sys
+name = sys.argv[1]
+try:
+    plugins, markets = json.loads(sys.argv[2]), json.loads(sys.argv[3])
+except ValueError:
+    sys.exit(0)
+found = any(p.get("id", "").split("@")[0] == name for p in plugins) or any(m.get("name") == name for m in markets)
+sys.exit(0 if found else 1)
+PY
+}
+
 append_rule_block() {
   local target_file="$1"
   local snippet_file="$2"
@@ -437,7 +455,10 @@ PY
     echo "[ok] Registered dev-forge with Claude Code plugin registry"
     if [[ "$INSTALL_UPSTREAM_PLUGINS" == "true" ]]; then
       for dep in egm ponytail; do
-        if [[ -d "$HOME/.claude/plugins/$dep" ]]; then
+        if [[ -d "$HOME/.claude/skills/$dep" ]] || claude_has_plugin "$dep"; then
+          # Never override a user's existing setup (e.g. a GitHub-sourced marketplace or a standalone skill).
+          echo "[skip] $dep is already set up in Claude Code (plugin, marketplace or ~/.claude/skills/$dep); left as is"
+        elif [[ -d "$HOME/.claude/plugins/$dep" ]]; then
           claude plugin marketplace add "$HOME/.claude/plugins/$dep" >/dev/null 2>&1 || true
           claude plugin install "$dep@$dep" >/dev/null 2>&1 || true
           claude plugin enable "$dep@$dep" >/dev/null 2>&1 || true
