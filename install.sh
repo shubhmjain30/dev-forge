@@ -17,6 +17,7 @@ ALLOW_ARTIFACT_WRITES="true"
 ALLOW_WORKTREE_WRITES="true"
 INSTALL_UPSTREAM_PLUGINS="true"
 INSTALL_HERDR="true"
+INSTALL_SAFETY_HOOK="true"
 APPEND_RULES="false"
 
 usage() {
@@ -41,6 +42,8 @@ Options:
   --allow-worktree-writes <bool>    Auto-allow writes inside isolated worktrees (true|false, default: true)
   --install-upstream-plugins <bool> Clone egm + ponytail plugins if missing (true|false, default: true)
   --install-herdr <bool>            Install hc templates + vscode-links Herdr mod (true|false, default: true)
+  --install-safety-hook <bool>      Install the GLOBAL write-permission gate (PreToolUse hook that asks before
+                                    main-repo writes in every session, not only dev-forge) (true|false, default: true)
   --append-gemini-rules <bool>      Append recommended rules to ~/.gemini/GEMINI.md and/or ~/.claude/CLAUDE.md (default: false)
   --append-rules <bool>             Alias for --append-gemini-rules
   -h, --help                        Show this help message
@@ -62,6 +65,7 @@ while [[ $# -gt 0 ]]; do
     --allow-worktree-writes) ALLOW_WORKTREE_WRITES="$2"; shift 2 ;;
     --install-upstream-plugins) INSTALL_UPSTREAM_PLUGINS="$2"; shift 2 ;;
     --install-herdr) INSTALL_HERDR="$2"; shift 2 ;;
+    --install-safety-hook) INSTALL_SAFETY_HOOK="$2"; shift 2 ;;
     --append-gemini-rules|--append-rules) APPEND_RULES="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage; exit 1 ;;
@@ -141,6 +145,7 @@ if [[ "$NON_INTERACTIVE" == "false" && -t 0 ]]; then
   ALLOW_WORKTREE_WRITES="$(prompt_val "Auto-allow writes in isolated Git/Herdr worktrees (true|false)" "$ALLOW_WORKTREE_WRITES")"
   INSTALL_UPSTREAM_PLUGINS="$(prompt_val "Install upstream egm + ponytail plugins if missing (true|false)" "$INSTALL_UPSTREAM_PLUGINS")"
   INSTALL_HERDR="$(prompt_val "Install Herdr hc templates + vscode-links mod (true|false)" "$INSTALL_HERDR")"
+  INSTALL_SAFETY_HOOK="$(prompt_val "Install GLOBAL write-permission gate (asks before main-repo writes in ALL sessions) (true|false)" "$INSTALL_SAFETY_HOOK")"
   APPEND_RULES="$(prompt_val "Append recommended rules to global GEMINI.md / CLAUDE.md (true|false)" "$APPEND_RULES")"
 else
   if [[ -z "$WORKER_CLI" ]]; then
@@ -159,6 +164,7 @@ ALLOW_ARTIFACT_WRITES="$(normalize_bool "$ALLOW_ARTIFACT_WRITES")"
 ALLOW_WORKTREE_WRITES="$(normalize_bool "$ALLOW_WORKTREE_WRITES")"
 INSTALL_UPSTREAM_PLUGINS="$(normalize_bool "$INSTALL_UPSTREAM_PLUGINS")"
 INSTALL_HERDR="$(normalize_bool "$INSTALL_HERDR")"
+INSTALL_SAFETY_HOOK="$(normalize_bool "$INSTALL_SAFETY_HOOK")"
 APPEND_RULES="$(normalize_bool "$APPEND_RULES")"
 
 ROLES=(architect-reviewer blind-qa ponytail-reviewer implementor documenter)
@@ -226,6 +232,7 @@ echo "  ALLOW_ARTIFACT_WRITES:   $ALLOW_ARTIFACT_WRITES"
 echo "  ALLOW_WORKTREE_WRITES:   $ALLOW_WORKTREE_WRITES"
 echo "  Upstream plugins:        $INSTALL_UPSTREAM_PLUGINS"
 echo "  Herdr integration:       $INSTALL_HERDR"
+echo "  Global safety hook:      $INSTALL_SAFETY_HOOK"
 echo "  Append global rules:     $APPEND_RULES"
 echo "  Dry run:                 $DRY_RUN"
 echo ""
@@ -234,13 +241,13 @@ if [[ "$DRY_RUN" == "true" ]]; then
   echo "[dry-run] Would install:"
   if [[ "$INSTALL_AGY" == "true" ]]; then
     echo "  - Antigravity plugin: ~/.gemini/config/plugins/dev-forge/"
-    echo "  - Antigravity hook:   ~/.gemini/config/hooks/write-permission-gate.sh (merged into ~/.gemini/config/hooks.json)"
+    [[ "$INSTALL_SAFETY_HOOK" == "true" ]] && echo "  - Antigravity hook:   ~/.gemini/config/hooks/write-permission-gate.sh (merged into ~/.gemini/config/hooks.json)"
     [[ "$INSTALL_UPSTREAM_PLUGINS" == "true" ]] && echo "  - Antigravity deps:   ~/.gemini/config/plugins/{egm,ponytail} (if missing)"
     [[ "$APPEND_RULES" == "true" ]] && echo "  - Antigravity rules:  append docs/GEMINI.md.snippet to ~/.gemini/GEMINI.md"
   fi
   if [[ "$INSTALL_CLAUDE" == "true" ]]; then
     echo "  - Claude Code plugin: ~/.claude/plugins/dev-forge/ (.claude-plugin/ + hooks + agents + skills)"
-    echo "  - Claude Code hook:   ~/.claude/hooks/claude-write-permission-gate.py (merged into ~/.claude/settings.json)"
+    [[ "$INSTALL_SAFETY_HOOK" == "true" ]] && echo "  - Claude Code hook:   ~/.claude/hooks/claude-write-permission-gate.py (merged into ~/.claude/settings.json)"
     [[ "$INSTALL_UPSTREAM_PLUGINS" == "true" ]] && echo "  - Claude Code deps:   ~/.claude/plugins/{egm,ponytail} (if missing)"
     [[ "$APPEND_RULES" == "true" ]] && echo "  - Claude Code rules:  append docs/CLAUDE.md.snippet to ~/.claude/CLAUDE.md"
   fi
@@ -298,6 +305,7 @@ if [[ "$INSTALL_AGY" == "true" ]]; then
   chmod +x "$PLUGIN_DST/hooks/"*.py "$PLUGIN_DST/scripts/herdr-stage.py"
   echo "[ok] Installed Antigravity plugin -> $PLUGIN_DST"
 
+  if [[ "$INSTALL_SAFETY_HOOK" == "true" ]]; then
   HOOKS_DIR="$HOME/.gemini/config/hooks"
   GATE_DST="$HOOKS_DIR/write-permission-gate.sh"
   mkdir -p "$HOOKS_DIR"
@@ -328,6 +336,10 @@ data["write-permission-gate"] = {
 hooks_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PY
   echo "[ok] Installed Antigravity gate hook -> $GATE_DST (merged into $HOOKS_JSON)"
+  echo "     Note: this gate is GLOBAL: every agy session asks before main-repo writes. Re-run with --install-safety-hook false to skip it."
+  else
+    echo "[skip] Global write-permission gate (Antigravity): --install-safety-hook false"
+  fi
 
   if [[ "$INSTALL_UPSTREAM_PLUGINS" == "true" ]]; then
     if [[ ! -d "$HOME/.gemini/config/plugins/egm" ]]; then
@@ -360,6 +372,7 @@ if [[ "$INSTALL_CLAUDE" == "true" ]]; then
   chmod +x "$CLAUDE_PLUGIN_DST/hooks/"*.py "$CLAUDE_PLUGIN_DST/scripts/herdr-stage.py"
   echo "[ok] Installed Claude Code plugin -> $CLAUDE_PLUGIN_DST"
 
+  if [[ "$INSTALL_SAFETY_HOOK" == "true" ]]; then
   CLAUDE_GATE_DST="$HOME/.claude/hooks/claude-write-permission-gate.py"
   cp "$SCRIPT_DIR/global-hooks/claude-write-permission-gate.py" "$CLAUDE_GATE_DST"
   patch_gate_flags "$CLAUDE_GATE_DST"
@@ -393,6 +406,10 @@ hooks["PreToolUse"] = pre
 settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PY
   echo "[ok] Installed Claude Code gate hook -> $CLAUDE_GATE_DST (merged into $CLAUDE_SETTINGS)"
+  echo "     Note: this gate is GLOBAL: every claude session asks before main-repo writes. Re-run with --install-safety-hook false to skip it."
+  else
+    echo "[skip] Global write-permission gate (Claude Code): --install-safety-hook false"
+  fi
 
   if [[ "$INSTALL_UPSTREAM_PLUGINS" == "true" ]]; then
     if [[ ! -d "$HOME/.claude/plugins/egm" ]]; then
@@ -414,6 +431,16 @@ PY
     claude plugin install dev-forge@dev-forge >/dev/null 2>&1 || true
     claude plugin enable dev-forge@dev-forge >/dev/null 2>&1 || true
     echo "[ok] Registered dev-forge with Claude Code plugin registry"
+    if [[ "$INSTALL_UPSTREAM_PLUGINS" == "true" ]]; then
+      for dep in egm ponytail; do
+        if [[ -d "$HOME/.claude/plugins/$dep" ]]; then
+          claude plugin marketplace add "$HOME/.claude/plugins/$dep" >/dev/null 2>&1 || true
+          claude plugin install "$dep@$dep" >/dev/null 2>&1 || true
+          claude plugin enable "$dep@$dep" >/dev/null 2>&1 || true
+          echo "[ok] Registered $dep with Claude Code plugin registry"
+        fi
+      done
+    fi
   else
     echo "[note] 'claude' CLI not found; load later via: claude --plugin-dir $CLAUDE_PLUGIN_DST"
   fi
@@ -458,8 +485,8 @@ PY
     echo "[ok] herdr-auto-tabs found ($HAT_LIB): visible Herdr stage tabs enabled"
   else
     echo "[note] herdr-auto-tabs is not installed, so dev-forge will use its non-Herdr (Agent tool) path."
-    echo "       For visible Herdr stage tabs, install it from a tagged release:"
-    echo "         git clone --branch <tag> https://github.com/shubhmjain30/herdr-auto-tabs.git && ./herdr-auto-tabs/install.sh"
+    echo "       For visible Herdr stage tabs, install it:"
+    echo "         git clone https://github.com/shubhmjain30/herdr-auto-tabs.git && ./herdr-auto-tabs/install.sh"
   fi
 
   MOD_DST="$HOME/.config/herdr-app/mods/vscode-links"

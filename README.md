@@ -62,13 +62,19 @@ flowchart TD
 
 ## Quickstart
 
+> **Which repos do I need?** Not on Herdr? Install **dev-forge** alone; it runs fully on Antigravity or Claude Code subagents. On Herdr and want live split stage tabs? Also install [herdr-auto-tabs](https://github.com/shubhmjain30/herdr-auto-tabs) (`git clone https://github.com/shubhmjain30/herdr-auto-tabs.git && ./herdr-auto-tabs/install.sh`).
+
 ### 1. Clone & Run the Interactive Installer
 
 ```bash
-git clone <your-repo-url> dev-forge
+git clone https://github.com/shubhmjain30/dev-forge.git
 cd dev-forge
 ./install.sh
 ```
+
+> **Check your model IDs first (Antigravity / Herdr):** the default Herdr templates pin `gemini-4-carbon-high` / `gemini-4-hydrogen-high` / `gemini-4-hydrogen-medium`. Run `agy models` and, if your account lists different IDs, pass them at the prompts (or via `--reviewer-model`, `--impl-model`, …); otherwise Herdr workers fail at launch.
+
+> **Heads-up: global safety hook.** By default the installer adds a **global** `PreToolUse` write-permission gate to `~/.gemini/config/hooks.json` and/or `~/.claude/settings.json`. It asks for confirmation before writes to your main repo in **every** session, not only dev-forge ones. Skip it with `--install-safety-hook false` (or answer `false` at the prompt); `./uninstall.sh` removes it. See [Safety Hooks](#1-global-safety-hooks) below.
 
 The installer interactively prompts you (with sensible defaults) for:
 - Worker CLI (`agy` | `claude` | `codex` | `pi`)
@@ -76,6 +82,7 @@ The installer interactively prompts you (with sensible defaults) for:
 - Permission gate booleans (`ALLOW_ARTIFACT_WRITES`, `ALLOW_WORKTREE_WRITES`)
 - Whether to clone upstream plugins (`egm` + `ponytail`)
 - Whether to install Herdr templates + `vscode-links` mod
+- Whether to install the global write-permission safety hook
 - Whether to append recommended rules (`docs/GEMINI.md.snippet`) to `~/.gemini/GEMINI.md`
 
 ### 2. Non-Interactive / Scripted Install (All Flags)
@@ -94,6 +101,7 @@ The installer interactively prompts you (with sensible defaults) for:
   --allow-worktree-writes true \
   --install-upstream-plugins true \
   --install-herdr true \
+  --install-safety-hook true \
   --append-rules false
 
 # Claude Code (auto-defaults to claude CLI + opus / sonnet / haiku)
@@ -107,11 +115,10 @@ Use `--dry-run` with any combination of flags to preview changes without touchin
 
 ### 3. Start a Pipeline
 
-Open a **new** Antigravity CLI (`agy`) or Antigravity App conversation in your repository and run:
+Open a **new** session in your repository and run the pipeline:
 
-```text
-/dev-forge:pipeline <describe your feature or ticket>
-```
+- **Antigravity:** start `agy` (or a new Antigravity App conversation), then `/dev-forge:pipeline <describe your feature or ticket>`
+- **Claude Code:** start `claude`, then `/dev-forge:pipeline <describe your feature or ticket>`
 
 Or invoke any stage individually:
 - `/dev-forge:plan-loop` — Stage 1 (EGM Spec/Plan + Interface Contract <-> Architect Reviewer)

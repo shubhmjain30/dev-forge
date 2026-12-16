@@ -37,7 +37,7 @@ By default, `--harness claude` configures:
 - **Physical Blind QA Isolation Without Herdr:** Stage 2 spawns `df-implementor` and `df-blind-qa` via Claude Code's `Agent` tool with `isolation: "worktree"`, giving Blind QA a pre-implementation Git worktree where Implementor code does not exist.
 - **Clean Repo Artifacts:** Because Claude Code has no built-in artifact directory, `dev-forge` stores intermediate `spec.md`, `plan.md`, `code_review_report.md`, and `pipeline_state.md` under `~/.dev-forge/runs/<slug>/` (auto-allowed by `claude-write-permission-gate.py` when `ALLOW_ARTIFACT_WRITES = True`).
 - **Stage Chaining:** Skills keep `disable-model-invocation: true`, so when chaining stages (`pipeline` -> `plan-loop` -> `build-loop` -> `review-loop` -> `document`), the coordinator reads each stage's `SKILL.md` directly and executes it in the main thread.
-- **Companion Plugins (Optional):**
+- **Companion Plugins:** With `--install-upstream-plugins true` (default), the installer clones `egm` and `ponytail` into `~/.claude/plugins/` and registers + enables them (`egm@egm`, `ponytail@ponytail`) when the `claude` CLI is on `PATH`. To install them manually from GitHub instead:
   ```bash
   claude plugin marketplace add google/elephant-goldfish-model && claude plugin install egm@egm
   claude plugin marketplace add DietrichGebert/ponytail && claude plugin install ponytail@ponytail

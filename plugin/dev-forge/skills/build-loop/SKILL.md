@@ -16,17 +16,17 @@ description: >-
 4. Update `pipeline_state.md` to `Stage: 2_BUILD`, `Status: IN_PROGRESS`, `Round: 1`.
 
 ## Step 1: Parallel Worktree Dispatch (True Blind QA)
-- **Inside Herdr (`herdr-agent-tab --check` exits 0)**:
+- **Inside Herdr (`herdr-agent-tab --check` exits 0)**: *(Define `$DF_STAGE` in the same command first, using the resolver in `pipeline/SKILL.md` → Herdr Script Path.)*
   Create isolated detached Git worktrees under `<repo_root>/../.worktrees/<repo>/df-<slug>-<role>` from `BASE_SHA` (sibling to `<repo_root>` inside the already-trusted parent workspace so `agy` never pauses on a folder-trust prompt, while keeping `<repo_root>` clean), then launch workers into a clean `2-build` tab (zero placeholder shell, equal 50/50 split, focus stays on coordinator):
   - **Implementor 1 (creates the `2-build` tab):**
     ```sh
-    TAB_BUILD=$(python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py open-tab \
+    TAB_BUILD=$(python3 "$DF_STAGE" open-tab \
       --tab-name "2-build" --pane-name "Implementor" --worker-name "impl-<slug>" \
       --cwd "<impl_worktree>" --template implementor --task "<brief>" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tab"])')
     ```
   - **Additional Implementors (if any) & Blind QA (splits `2-build` equally):**
     ```sh
-    python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py add-pane \
+    python3 "$DF_STAGE" add-pane \
       --tab "$TAB_BUILD" --pane-name "Blind QA" --worker-name "blind-qa-<slug>" \
       --cwd "<qa_worktree>" --template blind-qa --task "<brief with spec.md + Frozen Interface Contract ONLY>"
     ```
@@ -39,7 +39,7 @@ description: >-
 
 ## Step 2: Integrate & Verify
 1. Once all Implementors and Blind QA finish, integrate Implementor changes and Blind QA tests onto the feature branch (asking user approval for git merge/commit commands as required by global hooks).
-2. Run the full test suite and linter via `hc run --bg --name lead-verify <test_cmd>` -> `hc wait lead-verify` -> `hc read lead-verify --lines 120` -> `hc rm lead-verify`.
+2. Run the full test suite and linter via `hc run --bg --name lead-verify <test_cmd>` -> `hc wait lead-verify` -> `hc read lead-verify --lines 120` -> `hc rm lead-verify` (inside Herdr; otherwise run it directly in the shell).
 
 ## Step 3: Bounded Fix Loop (Max 3 Rounds)
 If any tests fail:
@@ -47,12 +47,12 @@ If any tests fail:
    - **Code bug** -> route traceback + failing test name to the owning `df-implementor`.
    - **Test violates `spec.md`** -> route spec citation + traceback to `df-blind-qa`.
    - **Spec ambiguity** -> STOP and ask the user to clarify `spec.md`.
-2. Re-run the full suite via `hc run --bg`.
+2. Re-run the full suite via `hc run --bg` (inside Herdr; otherwise run it directly in the shell).
 3. Stop when all tests pass (`PASS` with real command output) OR after **Round 3** (escalate remaining failures to the user).
 
 ## Step 4: Handoff to Stage 3
 If running inside Herdr and `$TAB_BUILD` is open, close it cleanly now that all workers are done and changes are verified:
 ```sh
-python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py close-tab --tab "$TAB_BUILD"
+python3 "$DF_STAGE" close-tab --tab "$TAB_BUILD"
 ```
 Update `pipeline_state.md` with exact passing test command & counts, set `Stage: 3_REVIEW`, and proceed to `review-loop` (or pause if the user asked for a checkpoint after Stage 2).
