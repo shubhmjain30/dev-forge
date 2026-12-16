@@ -74,7 +74,7 @@ cd dev-forge
 
 > **Check your model IDs first (Antigravity / Herdr):** the default Herdr templates pin `gemini-4-carbon-high` / `gemini-4-hydrogen-high` / `gemini-4-hydrogen-medium`. Run `agy models` and, if your account lists different IDs, pass them at the prompts (or via `--reviewer-model`, `--impl-model`, …); otherwise Herdr workers fail at launch.
 
-> **Heads-up: global safety hook.** By default the installer adds a **global** `PreToolUse` write-permission gate to `~/.gemini/config/hooks.json` and/or `~/.claude/settings.json`. It asks for confirmation before writes to your main repo in **every** session, not only dev-forge ones. Skip it with `--install-safety-hook false` (or answer `false` at the prompt); `./uninstall.sh` removes it. See [Safety Hooks](#1-global-safety-hooks) below.
+> **Optional global safety hook (off by default).** `--install-safety-hook true` adds a **global** `PreToolUse` gate to `~/.gemini/config/hooks.json` and/or `~/.claude/settings.json`. In **every** session, not only dev-forge ones, it asks before main-repo file writes and **blocks** `rm -rf`, `git reset --hard`, force-push, and commits/pushes to `main`/`master`. dev-forge works without it. `./uninstall.sh` removes it. See [Safety Hooks](#1-global-safety-hooks) below.
 
 The installer interactively prompts you (with sensible defaults) for:
 - Worker CLI (`agy` | `claude` | `codex` | `pi`)
@@ -82,7 +82,7 @@ The installer interactively prompts you (with sensible defaults) for:
 - Permission gate booleans (`ALLOW_ARTIFACT_WRITES`, `ALLOW_WORKTREE_WRITES`)
 - Whether to clone upstream plugins (`egm` + `ponytail`)
 - Whether to install Herdr templates + `vscode-links` mod
-- Whether to install the global write-permission safety hook
+- Whether to opt in to the global safety hook (default: no)
 - Whether to append recommended rules (`docs/GEMINI.md.snippet`) to `~/.gemini/GEMINI.md`
 
 ### 2. Non-Interactive / Scripted Install (All Flags)
@@ -101,7 +101,7 @@ The installer interactively prompts you (with sensible defaults) for:
   --allow-worktree-writes true \
   --install-upstream-plugins true \
   --install-herdr true \
-  --install-safety-hook true \
+  --install-safety-hook false \
   --append-rules false
 
 # Claude Code (auto-defaults to claude CLI + opus / sonnet / haiku)
@@ -180,6 +180,8 @@ Antigravity automatically discovers global customizations under `~/.gemini/confi
 Hooks are split cleanly into **global safety hooks** and **plugin workflow hooks** (Antigravity merges both automatically):
 
 ### 1. Global Safety Hooks
+*Opt-in: installed only with `--install-safety-hook true`. Once installed they apply to every session, not only dev-forge ones.*
+
 - **Antigravity:** `~/.gemini/config/hooks/write-permission-gate.sh` (merged into `~/.gemini/config/hooks.json` without touching `herdr-agent-state.sh`).
 - **Claude Code:** `~/.claude/hooks/claude-write-permission-gate.py` (merged into `~/.claude/settings.json` under `hooks.PreToolUse` without touching other user hooks).
 

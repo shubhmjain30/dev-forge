@@ -18,6 +18,7 @@ ALLOW_WORKTREE_WRITES = True
 SENSITIVE_PATH_RE = re.compile(
     r"(^|/)(?:\.env(?:\.[^/]+)?|GEMINI\.md|CLAUDE\.md|AGENTS\.md|\.agents|\.claude)(/|$)"
 )
+# Matched against the start of each simple command (see command_segments).
 DESTRUCTIVE_CMD_RE = re.compile(
     r"(\bgit\s+push\b[^\n]*(\s--force\b|\s-f\b))"
     r"|(\bgit\s+reset\s+--hard\b)"
@@ -42,6 +43,44 @@ def emit(decision: str, reason: str = "") -> None:
     if reason:
         out["hookSpecificOutput"]["permissionDecisionReason"] = reason
     print(json.dumps(out))
+
+
+_QUOTED_RE = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
+_SEGMENT_SPLIT_RE = re.compile(r"&&|\|\||[;|&\n`]|\$\(")
+_PREFIX_RE = re.compile(r"^\s*(?:(?:sudo|command|exec|env|time|nohup|xargs)\s+|[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*")
+MUTATING_MCP_VERBS = {
+    "create", "update", "delete", "add", "remove", "merge", "push", "assign", "transition",
+    "move", "set", "upload", "start", "stop", "resize", "fork", "reply", "write",
+}
+
+
+def command_segments(cmd: str) -> list:
+    """The simple commands in `cmd`, with quoted text blanked and sudo/env prefixes
+    stripped, so `echo 'git reset --hard'` or `grep 'git push origin main'` is not
+    mistaken for running git."""
+    bare = _QUOTED_RE.sub("''", cmd)
+    return [s for s in (_PREFIX_RE.sub("", p).strip() for p in _SEGMENT_SPLIT_RE.split(bare)) if s]
+
+
+def pushes_to_protected(segment: str) -> bool:
+    """True when a `git push` names main/master as the branch (or refspec destination)."""
+    if not re.match(r"git\s+push\b", segment):
+        return False
+    for tok in segment.split()[2:]:
+        if tok.startswith("-"):
+            continue
+        dst = tok.lstrip("+").rsplit(":", 1)[-1]
+        if dst in ("main", "master", "refs/heads/main", "refs/heads/master"):
+            return True
+    return False
+
+
+def is_mutating_mcp(tool_name: str) -> bool:
+    """Match mutation verbs against whole words of the tool's action name only, so
+    read-only tools like `list_assets` or `get_settings` do not prompt."""
+    action = tool_name.rsplit("__", 1)[-1]
+    words = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", action).lower().replace("-", "_").split("_")
+    return any(w in MUTATING_MCP_VERBS for w in words)
 
 
 def is_subpath(child: Path, parent: Path) -> bool:
@@ -137,21 +176,22 @@ def main() -> None:
 
     if tool_name == "Bash":
         cmd = tool_input.get("command", "")
-        if re.search(r"\bgit\s+push\b.*\b(main|master)\b", cmd):
+        segments = command_segments(cmd)
+        if any(pushes_to_protected(s) for s in segments):
             emit("deny", "Direct push to main/master is blocked by dev-forge guardrail.")
             return
-        if re.search(r"\bgit\s+commit\b", cmd):
+        if any(re.match(r"git\s+commit\b", s) for s in segments):
             branch = current_git_branch(cwd)
             if branch in ("main", "master"):
                 emit("deny", f"Direct commit on protected branch '{branch}' is blocked by dev-forge guardrail.")
                 return
-        if DESTRUCTIVE_CMD_RE.search(cmd):
+        if any(DESTRUCTIVE_CMD_RE.match(s) for s in segments):
             emit("deny", f"Destructive command blocked by dev-forge guardrail: {cmd}")
             return
         if STAGING_SENSITIVE_RE.search(cmd):
             emit("deny", "Staging secrets or local AI config files (.env, GEMINI.md, CLAUDE.md, AGENTS.md, .agents/, .claude/) is blocked.")
             return
-        if re.search(r"\b(git\s+(commit|push|merge|rebase|reset|clean|checkout\s+-b|branch\s+-[dD])|rm\s+-r)", cmd):
+        if any(re.match(r"(git\s+(commit|push|merge|rebase|reset|clean|checkout\s+-b|branch\s+-[dD])|rm\s+-r)", s) for s in segments):
             emit("ask", f"Mutating shell command requires confirmation: {cmd}")
             return
 
@@ -160,7 +200,7 @@ def main() -> None:
         if any(k in tool_name for k in ("push_files", "create_or_update_file", "delete_file")) and branch in ("main", "master"):
             emit("deny", f"MCP tool {tool_name} targeting protected branch '{branch}' is blocked.")
             return
-        if re.search(r"(create|update|delete|add|remove|merge|push|assign|transition|move|set|upload|start|stop|resize|fork|reply|write)", tool_name, re.I):
+        if is_mutating_mcp(tool_name):
             emit("ask", f"Mutating MCP tool {tool_name} requires confirmation.")
             return
 
