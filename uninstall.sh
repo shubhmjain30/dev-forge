@@ -2,6 +2,11 @@
 set -euo pipefail
 
 echo "Removing dev-forge plugins (Antigravity & Claude Code)..."
+if command -v claude >/dev/null 2>&1; then
+  claude plugin uninstall dev-forge@dev-forge >/dev/null 2>&1 || true
+  claude plugin marketplace remove dev-forge >/dev/null 2>&1 || true
+  echo "[ok] Unregistered dev-forge from the Claude Code plugin registry"
+fi
 rm -rf "$HOME/.gemini/config/plugins/dev-forge"
 rm -rf "$HOME/.claude/plugins/dev-forge"
 
@@ -46,5 +51,6 @@ PY
 fi
 rm -f "$HOME/.claude/hooks/claude-write-permission-gate.py"
 
-echo "Note: Upstream plugins (egm, ponytail), Herdr vscode-links mod, and global GEMINI.md/CLAUDE.md were left untouched."
+echo "Note: Upstream plugins (egm, ponytail, including their Claude Code registrations), Herdr vscode-links mod, and global GEMINI.md/CLAUDE.md were left untouched."
+echo "      To remove them from Claude Code: claude plugin uninstall egm@egm; claude plugin uninstall ponytail@ponytail"
 echo "Done. Start a new Antigravity or Claude Code session to apply."

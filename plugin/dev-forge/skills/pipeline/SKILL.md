@@ -16,7 +16,10 @@ You are the **Pipeline Coordinator (Elephant)**. You work identically in **Antig
   - **Antigravity:** `<artifactDirectoryPath>/`
   - **Claude Code:** `~/.dev-forge/runs/<slug>/` (outside the target Git repo so `git status` stays clean; record `Repo:` in `pipeline_state.md`).
 - **Subagent Tool (when outside Herdr, i.e. `herdr-agent-tab --check` fails):** Antigravity uses `invoke_subagent`; Claude Code uses `Agent` (with `isolation: "worktree"` for Stage 2 parallel workers).
-- **Herdr Script Path:** Resolve `herdr-stage.py` from `${CLAUDE_PLUGIN_ROOT}/scripts/herdr-stage.py` (Claude Code) or `~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py` (Antigravity).
+- **Herdr Script Path (`$DF_STAGE`):** Every `herdr-stage.py` command in these skills is written as `python3 "$DF_STAGE"`. Shell state does not persist between tool calls, so start each such command with this resolver (it works for Claude Code and Antigravity installs):
+  ```sh
+  DF_STAGE=$(ls "${CLAUDE_PLUGIN_ROOT:-/nonexistent}/scripts/herdr-stage.py" ~/.claude/plugins/dev-forge/scripts/herdr-stage.py ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py 2>/dev/null | head -1)
+  ```
 
 NEVER commit intermediate pipeline artifacts into the target Git repo.
 
@@ -49,7 +52,7 @@ Initialize and update `pipeline_state.md` at every stage transition:
 Whenever running inside Herdr (`herdr-agent-tab --check` exits 0; this requires the optional [herdr-auto-tabs](https://github.com/shubhmjain30/herdr-auto-tabs) package, whose shared library `herdr-stage.py` uses) and the user did NOT ask for headless mode, you are **pre-authorized** (per `~/.gemini/GEMINI.md`) to create clean, lazy stage tabs in the **current active Space**:
 1. **Lazy creation (no empty tabs, no ghost `zsh` shells):** Do **NOT** pre-create empty tabs upfront. Instead, when each stage actually launches its **first** worker, call:
    ```sh
-   python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py open-tab \
+   python3 "$DF_STAGE" open-tab \
      --tab-name "<stage-tab>" --pane-name "<Role Title>" \
      --worker-name "<unique-hc-name>" --cwd "<worktree_or_repo>" \
      --template "<template>" --task "<brief>"
@@ -57,14 +60,14 @@ Whenever running inside Herdr (`herdr-agent-tab --check` exits 0; this requires 
    This launches the worker directly into a clean tab (zero placeholder shell), names both the tab and pane, keeps focus on your coordinator tab, and prints `{"space", "tab", "pane", "terminal"}`.
 2. **Equal 50/50 split for parallel workers:** Attach the 2nd/3rd worker of the same stage via:
    ```sh
-   python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py add-pane \
+   python3 "$DF_STAGE" add-pane \
      --tab "$TAB_ID" --pane-name "<Role Title>" \
      --worker-name "<unique-hc-name>" --cwd "<worktree_or_repo>" \
      --template "<template>" --task "<brief>"
    ```
 3. **Auto-close completed stage tabs once workers are done:** After `hc wait` completes and you have read all worker outputs via `hc read` (and finished any follow-up rounds that reuse those workers), close the stage tab cleanly:
    ```sh
-   python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py close-tab --tab "$TAB_ID"
+   python3 "$DF_STAGE" close-tab --tab "$TAB_ID"
    ```
    Record `Herdr Space` + each created `tab` ID in `pipeline_state.md` while active (and note when closed).
 4. **Automatic Coordinator Wakeup (zero manual check-ins):** After launching workers via `herdr-stage.py` or messaging them via `hc send`, check that `first_message` did not report `blocked`, then **always chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` call (`NotificationTimeoutSeconds: 300`)**. Never end a turn after `hc send` without an active `hc wait` — this wakes the coordinator automatically the exact second all workers complete.

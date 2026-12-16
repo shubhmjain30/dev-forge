@@ -13,16 +13,16 @@ description: >-
 ## Step 1: Parallel Goldfish Audit
 Update `pipeline_state.md` to `Stage: 3_REVIEW`, `Status: IN_PROGRESS`.
 Compute the full feature diff against base branch (`git diff <base>...HEAD` + uncommitted changes) and launch **two fresh-context Goldfish reviewers in parallel**:
-- **Inside Herdr (`herdr-agent-tab --check` exits 0)**: Launch both into a clean `3-review-docs` tab (zero placeholder shell, equal 50/50 split, focus stays on coordinator):
+- **Inside Herdr (`herdr-agent-tab --check` exits 0)**: *(Define `$DF_STAGE` in the same command first, using the resolver in `pipeline/SKILL.md` → Herdr Script Path.)* Launch both into a clean `3-review-docs` tab (zero placeholder shell, equal 50/50 split, focus stays on coordinator):
   ```sh
-  TAB_REVIEW=$(python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py open-tab \
+  TAB_REVIEW=$(python3 "$DF_STAGE" open-tab \
     --tab-name "3-review-docs" --pane-name "Ponytail R<N>" --worker-name "ponytail-r<N>" \
     --cwd "<repo_root>" --template ponytail-reviewer --task "<diff scope + Settled Findings Ledger>" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tab"])')
-  python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py add-pane \
+  python3 "$DF_STAGE" add-pane \
     --tab "$TAB_REVIEW" --pane-name "Architect R<N>" --worker-name "arch-code-r<N>" \
     --cwd "<repo_root>" --template architect-reviewer --task "Mode: CODE_REVIEW. <diff scope + spec.md + plan.md + Settled Findings Ledger>"
   ```
-  Record `TAB_REVIEW` in `pipeline_state.md`. Immediately chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` (`NotificationTimeoutSeconds: 300`) so the coordinator wakes up automatically when both reviewers finish. Once both reports have been read, close the tab via `python3 ~/.gemini/config/plugins/dev-forge/scripts/herdr-stage.py close-tab --tab "$TAB_REVIEW"`.
+  Record `TAB_REVIEW` in `pipeline_state.md`. Immediately chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` (`NotificationTimeoutSeconds: 300`) so the coordinator wakes up automatically when both reviewers finish. Once both reports have been read, close the tab via `python3 "$DF_STAGE" close-tab --tab "$TAB_REVIEW"`.
 - **Outside Herdr (`herdr-agent-tab --check` fails or is not installed; Antigravity GUI / Claude Code fallback)**: Spawn `df-ponytail-reviewer` and `df-architect-reviewer` (`Mode: CODE_REVIEW`) in parallel via `invoke_subagent` (Antigravity) or `Agent` (Claude Code).
 
 1. **Ponytail Reviewer**: Reviews diff + connected callers + tests for bugs, security holes, scale/load issues, missing tests, speed, and **code bloat / YAGNI** (`Lean: -N lines possible`).
@@ -42,7 +42,7 @@ Pass both reviewers the **Settled Findings Ledger** so already-accepted trade-of
 ## Step 3: Fix, Re-Test & Re-Verify (Max 3 Rounds)
 1. Route approved fixes to `df-implementor` (respecting file ownership).
 2. Record contested/accepted items in the Settled Findings Ledger.
-3. Re-run the full Blind QA test suite via `hc run --bg --name review-retest <test_cmd>` -> `hc wait` -> `hc read` -> `hc rm` to guarantee zero regressions.
+3. Re-run the full Blind QA test suite via `hc run --bg --name review-retest <test_cmd>` -> `hc wait` -> `hc read` -> `hc rm` (inside Herdr; otherwise run it directly in the shell) to guarantee zero regressions.
 4. Spawn **fresh** `df-ponytail-reviewer` + `df-architect-reviewer` to confirm fixes until both return `Ship.` / `PASS` with zero unsettled Blockers/Majors (hard cap: **3 rounds**).
 
 ## Step 4: Handoff to Stage 4
