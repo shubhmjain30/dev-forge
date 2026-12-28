@@ -30,7 +30,7 @@ flowchart TD
 ### Key Guarantees
 - **True Blind QA:** Blind QA runs in an isolated Git worktree forked from the pre-implementation commit and receives **only** `spec.md` + the **Frozen Interface Contract**—it physically cannot read Implementor code while authoring black-box tests.
 - **No Infinite Loops:** Every to-and-fro loop enforces a severity gate (only Blockers/Majors loop), a **Settled Findings Ledger** (contested/accepted risks are not re-opened), and a hard round cap.
-- **Clean Git Repos:** All intermediate working state (`spec.md`, `plan.md`, `code_review_report.md`, `pipeline_state.md`) lives in Antigravity's conversation artifact directory (`~/.gemini/.../brain/<id>/`), never polluting your repository.
+- **Clean Git Repos:** All intermediate working state (`spec.md`, `plan.md`, `code_review_report.md`, `pipeline_state.md`) lives in Antigravity's conversation artifact directory (`~/.gemini/.../brain/<id>/`) or `~/.dev-forge/runs/<slug>/` (Claude Code), never polluting your repository.
 
 ---
 
@@ -50,7 +50,7 @@ flowchart TD
 
 | Capability | Without Herdr (Antigravity / Claude Code only) | With Herdr (`hc` + `herdr-app`) |
 | :--- | :--- | :--- |
-| **4-Stage Pipeline & Isolated Blind QA** | Full support via `invoke_subagent` (`workspace="branch"`) or Claude Code `Agent` (`isolation: "worktree"`) | Full support via interactive `hc` workers in `~/.herdr/worktrees/` |
+| **4-Stage Pipeline & Isolated Blind QA** | Full support via `invoke_subagent` (`workspace="branch"`) or Claude Code `Agent` (`isolation: "worktree"`) | Full support via interactive `hc` workers in `<repo_root>/../.worktrees/<repo>/` |
 | **Worker Visibility** | `/agents` (Antigravity CLI), **Overview -> Subagents** (GUI), or Claude Code subagent view | Live equal-split stage tabs (`1-plan`, `2-build`, `3-review-docs`) while keeping focus on coordinator |
 | **Model & CLI Selection per Role** | Subagent tier/model frontmatter | Workers run in the **orchestrating harness** (Claude Code → `claude --agent dev-forge:df-<role>`, Antigravity → `agy --agent df-<role>`) with exact model pins per role (Opus/Sonnet/Haiku or Carbon/Hydrogen) |
 | **Slow Tests / Builds** | Standard shell tool | Persistent non-blocking `hc run --bg` terminals |
