@@ -9,8 +9,10 @@ description: >-
 
 # Stage 2: Distributed Build & Parallel Worktree Blind QA Loop
 
+`<state_dir>` is defined in `pipeline/SKILL.md`: `<artifactDirectoryPath>` in Antigravity, `~/.dev-forge/runs/<slug>` in Claude Code.
+
 ## Pre-Flight Checks (Mandatory)
-1. Confirm frozen `spec.md` and `plan.md` exist in `<artifactDirectoryPath>/` and contain a **Frozen Interface Contract** and **Disjoint File Ownership Matrix**.
+1. Confirm frozen `spec.md` and `plan.md` exist in `<state_dir>/` and contain a **Frozen Interface Contract** and **Disjoint File Ownership Matrix**.
 2. Run `git branch --show-current`. If on `main` or `master`, STOP and ask the user to create/checkout the feature branch from `plan.md` first (NEVER commit to `main`/`master`).
 3. Record `BASE_SHA=$(git rev-parse HEAD)`.
 4. Update `pipeline_state.md` to `Stage: 2_BUILD`, `Status: IN_PROGRESS`, `Round: 1`.
@@ -39,7 +41,7 @@ description: >-
 
 ## Step 2: Integrate & Verify
 1. Once all Implementors and Blind QA finish, integrate Implementor changes and Blind QA tests onto the feature branch (asking user approval for git merge/commit commands as required by global hooks).
-2. Run the **full** project test suite (including non-CI/experimental suites), linter, formatter check (e.g., `ruff format --check` or equivalent), and dependency/lockfile check (e.g., `uv lock --check` if dependencies changed) via `hc run --bg --name lead-verify <verify_cmd>` -> `hc wait lead-verify` -> `hc read lead-verify --lines 120` -> `hc rm lead-verify` (inside Herdr; otherwise run it directly in the shell).
+2. Run the **full** project test suite (including optional, slow, or non-default suites), linter, formatter check, and dependency/lockfile check (if dependencies changed), using the commands in `plan.md`, via `hc run --bg --name lead-verify <verify_cmd>` -> `hc wait lead-verify` -> `hc read lead-verify --lines 120` -> `hc rm lead-verify` (inside Herdr; otherwise run it directly in the shell).
 3. Inspect `git status -s` and `git diff <base>...HEAD --stat` to confirm zero stray generated artifacts (e.g., reports/JUnit XML), zero unrelated import/format churn, and PR diff size within repo limits.
 
 ## Step 3: Bounded Fix Loop (Max 3 Rounds)

@@ -11,7 +11,7 @@ ALLOW_ARTIFACT_WRITES = True
 ALLOW_WORKTREE_WRITES = True
 
 SENSITIVE_PATH_RE = re.compile(
-    r"(^|/)(?:\.env(?:\.[^/]+)?|GEMINI\.md|AGENTS\.md|\.agents|\.claude)(/|$)"
+    r"(^|/)(?:\.env(?:\.[^/]+)?|GEMINI\.md|CLAUDE\.md|AGENTS\.md|\.agents|\.claude)(/|$)"
 )
 # Matched against the start of each simple command (see command_segments).
 DESTRUCTIVE_CMD_RE = re.compile(
@@ -24,7 +24,7 @@ DESTRUCTIVE_CMD_RE = re.compile(
     r"|(\brm\s+-[^\s]*r[^\s]*f|\brm\s+-[^\s]*f[^\s]*r)"
 )
 STAGING_SENSITIVE_RE = re.compile(
-    r"\bgit\s+add\b[^\n]*(?:\.env\b|GEMINI\.md|AGENTS\.md|\.agents\b|\.claude\b)"
+    r"\bgit\s+add\b[^\n]*(?:\.env\b|GEMINI\.md|CLAUDE\.md|AGENTS\.md|\.agents\b|\.claude\b)"
 )
 
 
@@ -173,7 +173,7 @@ def main() -> None:
         if any(re.match(r"git\s+add\b", s) for s in segments) and STAGING_SENSITIVE_RE.search(cmd):
             print(json.dumps({
                 "decision": "deny",
-                "reason": "Staging secrets or local AI config files (.env, GEMINI.md, AGENTS.md, .agents/, .claude/) is blocked."
+                "reason": "Staging secrets or local AI config files (.env, GEMINI.md, CLAUDE.md, AGENTS.md, .agents/, .claude/) is blocked."
             }))
             return
         if any(re.match(r"(git\s+(commit|push|merge|rebase|reset|clean|checkout\s+-b|branch\s+-[dD])|rm\s+-r)", s) for s in segments):

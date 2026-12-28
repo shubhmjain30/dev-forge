@@ -13,8 +13,8 @@ description: >-
 
 You are the **Pipeline Coordinator (Elephant)**. You work identically in **Antigravity (CLI & GUI)** and **Claude Code**:
 - **Artifact / State Directory (`<state_dir>`):**
-  - **Antigravity:** `<artifactDirectoryPath>/`
-  - **Claude Code:** `~/.dev-forge/runs/<slug>/` (outside the target Git repo so `git status` stays clean; record `Repo:` in `pipeline_state.md`).
+  - **Antigravity:** `<artifactDirectoryPath>`
+  - **Claude Code:** `~/.dev-forge/runs/<slug>` (outside the target Git repo so `git status` stays clean; record `Repo:` in `pipeline_state.md`).
 - **Subagent Tool (when outside Herdr, i.e. `herdr-agent-tab --check` fails):** Antigravity uses `invoke_subagent`; Claude Code uses `Agent` (with `isolation: "worktree"` for Stage 2 parallel workers).
 - **Herdr Script Path (`$DF_STAGE`):** Every `herdr-stage.py` command in these skills is written as `python3 "$DF_STAGE"`. Shell state does not persist between tool calls, so start each such command with this resolver (it works for Claude Code and Antigravity installs):
   ```sh
@@ -25,7 +25,7 @@ NEVER commit intermediate pipeline artifacts into the target Git repo.
 
 ## Stages & Sub-Skills
 1. **Stage 1 (`plan-loop`)**: Brainstorm & draft `spec.md` + `plan.md` (reusing EGM `/egm-brainstorm` -> `/egm-draft` -> `/egm-review-loop`) + mandatory **Frozen Interface Contract & File Ownership Matrix** verified by `df-architect-reviewer`.
-2. **Stage 2 (`build-loop`)**: Feature-branch check -> `df-tech-lead` spawns parallel `df-implementor`(s) + `df-blind-qa` in isolated Git worktrees (`workspace="branch"` in Antigravity, `isolation: "worktree"` in Claude Code, or `~/.herdr/worktrees/` inside Herdr) -> merge -> test & fix loop (max 3 rounds).
+2. **Stage 2 (`build-loop`)**: Feature-branch check -> `df-tech-lead` spawns parallel `df-implementor`(s) + `df-blind-qa` in isolated Git worktrees (`workspace="branch"` in Antigravity, `isolation: "worktree"` in Claude Code, or `<repo_root>/../.worktrees/<repo>/` inside Herdr) -> merge -> test & fix loop (max 3 rounds).
 3. **Stage 3 (`review-loop`)**: Parallel fresh-context `df-ponytail-reviewer` + `df-architect-reviewer` -> unified report -> interactive `PROPOSE FIX` vs `CONTEST` -> fixes -> re-test -> re-verify (max 3 rounds).
 4. **Stage 4 (`document`)**: Fresh-context `df-documenter` reads final `git diff`, landed code, `spec.md`, and passing test results -> produces walkthrough, nitty-gritties, and Mermaid diagrams.
 
@@ -49,7 +49,7 @@ Initialize and update `pipeline_state.md` at every stage transition:
 ```
 
 ## Automatic Visible Herdr Stage Tabs (`herdr-stage.py`)
-Whenever running inside Herdr (`herdr-agent-tab --check` exits 0; this requires the optional [herdr-auto-tabs](https://github.com/shubhmjain30/herdr-auto-tabs) package, whose shared library `herdr-stage.py` uses) and the user did NOT ask for headless mode, you are **pre-authorized** (per `~/.gemini/GEMINI.md`) to create clean, lazy stage tabs in the **current active Space**:
+Whenever running inside Herdr (`herdr-agent-tab --check` exits 0; this requires the optional [herdr-auto-tabs](https://github.com/shubhmjain30/herdr-auto-tabs) package, whose shared library `herdr-stage.py` uses) and the user did NOT ask for headless mode, you are **pre-authorized** (per your global rules snippet) to create clean, lazy stage tabs in the **current active Space**:
 1. **Lazy creation (no empty tabs, no ghost `zsh` shells):** Do **NOT** pre-create empty tabs upfront. Instead, when each stage actually launches its **first** worker, call:
    ```sh
    python3 "$DF_STAGE" open-tab \
@@ -72,10 +72,10 @@ Whenever running inside Herdr (`herdr-agent-tab --check` exits 0; this requires 
    Record `Herdr Space` + each created `tab` ID in `pipeline_state.md` while active (and note when closed).
 4. **Automatic Coordinator Wakeup (zero manual check-ins):** After launching workers via `herdr-stage.py` or messaging them via `hc send`, check that `first_message` did not report `blocked`, then **always chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` call (`NotificationTimeoutSeconds: 300`)**. Never end a turn after `hc send` without an active `hc wait` — this wakes the coordinator automatically the exact second all workers complete.
 5. **Trusted Worktree Location:** Always place Stage 2 detached Git worktrees under `<repo_root>/../.worktrees/<repo>/df-<slug>-<role>` (sibling to `<repo_root>` inside the already-trusted parent workspace, outside the Git working tree) so new workers never stall on folder-trust dialogs.
-6. **Headless / Fast-Path Fallback:** If `herdr-agent-tab --check` fails (not in Herdr, window closed, or herdr-auto-tabs not installed), if `herdr-stage.py` exits with `"code": "missing_dependency"`/`"incompatible_dependency"`, OR the user asks for headless/fastest execution without live Herdr panes, skip `herdr-stage.py` and run parallel workers directly via native `invoke_subagent(..., Workspace="branch")`.
+6. **Headless / Fast-Path Fallback:** If `herdr-agent-tab --check` fails (not in Herdr, window closed, or herdr-auto-tabs not installed), if `herdr-stage.py` exits with `"code": "missing_dependency"`/`"incompatible_dependency"`, OR the user asks for headless/fastest execution without live Herdr panes, skip `herdr-stage.py` and run parallel workers directly via native `invoke_subagent(..., Workspace="branch")` (Antigravity) or `Agent(..., isolation="worktree")` (Claude Code).
 
 ## Execution Rules
 1. Start at Stage 1 unless the user points to an already-frozen `spec.md` + `plan.md`.
 2. Pause with `Status: AWAITING_USER_SIGNOFF` at the end of **Stage 1** (Spec & Plan freeze) and **Stage 3** (Code Review findings), and ask before transitioning to the next stage.
-3. Keep all working files (`spec.md`, `plan.md`, `review_report.md`, `pipeline_state.md`) inside `<artifactDirectoryPath>/` so the target repo stays clean.
+3. Keep all working files (`spec.md`, `plan.md`, `code_review_report.md`, `pipeline_state.md`) inside `<state_dir>/` so the target repo stays clean.
 4. Use clickable `[relative/path:line](file:///abs/path#L...)` links in all summaries.

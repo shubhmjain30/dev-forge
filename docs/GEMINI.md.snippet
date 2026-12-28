@@ -9,7 +9,7 @@
 ## Git, Branch & AI Config Guardrails
 - NEVER commit to, push to, force-push to, or merge directly into `main` or `master`.
 - NEVER run destructive commands (`git push --force`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git restore .`, `rm -rf`) without explicit user confirmation.
-- NEVER stage or commit `.env`, secrets, `GEMINI.md`, `AGENTS.md`, `.agents/`, or `.claude/`.
+- NEVER stage or commit `.env`, secrets, `CLAUDE.md`, `GEMINI.md`, `AGENTS.md`, `.agents/`, or `.claude/`.
 
 ## Herdr & `hc` Background Execution
 - Run slow commands (builds, tests, linters, dev servers) via `hc run --bg --name <unique-name> ...` -> `hc wait` -> `hc read` -> `hc rm` (never `sleep` loops) when inside Herdr; otherwise run them directly in the shell.

@@ -10,6 +10,8 @@ description: >-
 
 # Stage 3: Dual Code Review Loop (Ponytail + Architect Reviewer)
 
+`<state_dir>` is defined in `pipeline/SKILL.md`: `<artifactDirectoryPath>` in Antigravity, `~/.dev-forge/runs/<slug>` in Claude Code.
+
 ## Step 1: Parallel Goldfish Audit
 Update `pipeline_state.md` to `Stage: 3_REVIEW`, `Status: IN_PROGRESS`.
 Compute the feature diff against base branch (`git diff <base>...HEAD` + uncommitted changes) — scoped to **one PR / bounded diff per pass** (do not bundle multiple stacked PRs or 100+ files into one reviewer session where context compaction hides line-level bugs) — and launch **two fresh-context Goldfish reviewers in parallel**:
@@ -25,13 +27,13 @@ Compute the feature diff against base branch (`git diff <base>...HEAD` + uncommi
   Record `TAB_REVIEW` in `pipeline_state.md`. Immediately chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` (`NotificationTimeoutSeconds: 300`) so the coordinator wakes up automatically when both reviewers finish. Once both reports have been read, close the tab via `python3 "$DF_STAGE" close-tab --tab "$TAB_REVIEW"`.
 - **Outside Herdr (`herdr-agent-tab --check` fails or is not installed; Antigravity GUI / Claude Code fallback)**: Spawn `df-ponytail-reviewer` and `df-architect-reviewer` (`Mode: CODE_REVIEW`) in parallel via `invoke_subagent` (Antigravity) or `Agent` (Claude Code).
 
-1. **Ponytail Reviewer (Spec-Blind)**: Receives ONLY the diff, connected codebase, original user/ticket ask, and explicit user-decided trade-offs in the Settled Findings Ledger (**do NOT pass self-authored `spec.md` or `plan.md`**, so Ponytail audits like a fresh human reviewer without inheriting Stage 1 blind spots). Audits bugs, valid-value-in-unsupported-scope traps, null/merge/decode traps, silent drops, vacuous zero-iteration test loops, last-caller orphaned features, input-echo false positives on substring/regex filters, missing branches in rule/conditional refactors, dead SQL/filter predicates, missing tests, speed, diff noise, and **code bloat / YAGNI** (`Lean: -N lines possible`).
+1. **Ponytail Reviewer (Spec-Blind)**: Receives ONLY the diff, connected codebase, original user/ticket ask, and explicit user-decided trade-offs in the Settled Findings Ledger (**do NOT pass self-authored `spec.md` or `plan.md`**, so Ponytail audits like a fresh human reviewer without inheriting Stage 1 blind spots). The ledger lives in `plan.md`: paste only its entries into the brief. Audits bugs, valid-value-in-unsupported-scope traps, null/merge/decode traps, silent drops, vacuous zero-iteration test loops, last-caller orphaned features, substring/regex filters that false-fail benign outputs, missing branches in rule/conditional refactors, dead SQL/filter predicates, missing tests, speed, diff noise, and **code bloat / YAGNI** (`Lean: -N lines possible`).
 2. **Architect Reviewer**: Reviews diff against frozen `spec.md` + `plan.md` + PR/ticket claims for **spec/claim drift**, **2x2 scope-matrix & branch-by-branch refactor parity**, **single source of truth & end-to-end wiring** (including across open stacked PRs and last-caller orphan checks), shared-utility blast radius, schema/dependency rollout safety, concurrency/resource leaks, and security/PII.
 
 Keep the **Settled Findings Ledger** strictly limited to explicit user-approved trade-offs (never unchecked spec details). Pass any **draft PR claims / ticket AC** and **related open stacked PR context** (so reviewers catch claim-vs-code contradictions and divergent parallel paths without re-opening settled trade-offs). Note that Stage 2 already verified lint/tests so read-only reviewers do not kick off slow or networked test suites.
 
 ## Step 2: Synthesize & Human Decision Gate
-1. Deduplicate findings across both reviewers into `<artifactDirectoryPath>/code_review_report.md` grouped by:
+1. Deduplicate findings across both reviewers into `<state_dir>/code_review_report.md` grouped by:
    - **Blocker / Must fix**
    - **Major / Should fix**
    - **Lean / Code Bloat Deletions** (with total `-N lines` estimate)
