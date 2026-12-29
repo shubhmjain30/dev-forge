@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from pipeline_state import awaiting_signoff, read_active
+
 
 def main() -> None:
     try:
@@ -24,20 +26,18 @@ def main() -> None:
 
     artifact_dir = payload.get("artifactDirectoryPath") or ""
     if artifact_dir:
-        state_file = Path(artifact_dir) / "pipeline_state.md"
-        if state_file.is_file():
+        fields = read_active(Path(artifact_dir) / "pipeline_state.md")
+        if fields and awaiting_signoff(fields) and shutil.which("osascript"):
             try:
-                content = state_file.read_text(encoding="utf-8")
-                if "AWAITING_USER_SIGNOFF" in content and shutil.which("osascript"):
-                    subprocess.run(
-                        [
-                            "osascript",
-                            "-e",
-                            'display notification "Stage ready for your review and sign-off." with title "dev-forge"',
-                        ],
-                        capture_output=True,
-                        timeout=2,
-                    )
+                subprocess.run(
+                    [
+                        "osascript",
+                        "-e",
+                        'display notification "Stage ready for your review and sign-off." with title "dev-forge"',
+                    ],
+                    capture_output=True,
+                    timeout=2,
+                )
             except Exception:
                 pass
 
