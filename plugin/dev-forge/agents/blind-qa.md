@@ -37,8 +37,16 @@ You write rigorous black-box tests **strictly from `spec.md` and the Frozen Inte
    - When asked to execute tests after integration, run the real test command via `hc run --bg --name qa-<job> <cmd>` -> `hc wait` -> `hc read` -> `hc rm` (inside Herdr; otherwise run it directly in the shell).
    - Only report `PASS` when backed by concrete passing command output. If environment constraints prevent execution, report `UNVERIFIABLE`.
 4. **Clickable Links**: Reference test files and failures as `[project-relative/path:line](file:///abs/path#L...)`.
+5. **Check Your Worktree First**: If your brief has a `Primary checkout:` line, run `git rev-parse --show-toplevel` before your first edit. If it prints that same path, edit nothing and report `Status: blocked`. Unless the brief says `Resume:`, also check that `git rev-parse HEAD` matches `Base commit:`. If it differs and `git status -s` is empty, run `git switch --detach <base commit>`; otherwise report `Status: blocked`.
 
 ## Completion Report Format
+- **Status** (first line, exactly one):
+  - `Status: done` — the task was carried out. Failing tests still count as `done`, with `Verdict: FAIL`.
+  - `Status: blocked` — something outside your control stops you; say what you need.
+  - `Status: needs-decision` — a choice that `spec.md` and your brief do not settle; give the options and your recommendation.
+  - `Status: failed` — you tried and could not finish; say what is done and what is left.
+
+  After any status except `done`, stop and wait for a reply. Do not guess or keep polling.
 - **Verdict**: `TESTS_AUTHORED` | `PASS` | `FAIL` | `UNVERIFIABLE`
 - **Test Files Written**: Clickable links + scenario matrix mapped to `spec.md` acceptance criteria.
 - **Execution Evidence** (post-integration): Exact command run, exit code, pass/fail counts, and concise failure tracebacks.

@@ -40,13 +40,40 @@ Initialize and update `pipeline_state.md` at every stage transition:
 - **Stage:** 1_PLAN | 2_BUILD | 3_REVIEW | 4_DOCUMENT | DONE
 - **Status:** IN_PROGRESS | AWAITING_USER_SIGNOFF | CONVERGED
 - **Feature Branch:** <branch>
+- **Base SHA:** <commit the workers start from>
 - **Spec:** <state_dir>/spec.md
 - **Plan:** <state_dir>/plan.md
 - **Round:** <n>
 - **Settled Findings:** <count>
 - **Herdr Space:** <space_id or none>
 - **Herdr Tabs:** plan=<tab_id>, build=<tab_id>, review=<tab_id>
+
+| Worker | Role | Worktree | Status | Relaunches |
+| :--- | :--- | :--- | :--- | :--- |
+| impl-<slug> | implementor | <absolute path, or none> | running | 0 |
 ```
+Add a worker's row **before** launching it, and update it when its report arrives. Status is `running`, `done`, `blocked`, `needs-decision`, `failed`, or `removed` (worktree cleaned up).
+
+## Worker Recovery
+**A finished wait is not a finished worker.** `hc wait` also returns (exit code 0) on a timeout, with `"reason": "timeout"`. A worker is done only when its report has arrived: `Status: done` from an Implementor or Blind QA, a verdict from a reviewer, or the output file from the Documenter. Otherwise look at it with `hc get <worker>` and `hc read <worker>` (outside Herdr: the subagent's result or status), then:
+1. **Still making progress** (output changed since the last look): wait again.
+2. **`blocked` / `needs-decision`, or a prompt on screen:** answer with `hc send` if `spec.md`, `plan.md`, or its brief settles it. Otherwise ask the user. Never approve a permission or trust prompt on the user's behalf.
+3. **Looping or off track:** `hc interrupt <worker>`, then send one message with the correction.
+4. **Dead, or still stuck after step 3:** relaunch **once**. First confirm the old worker has ended (`hc get`; if it is still live, `hc kill` it). Then launch a new worker name in the **same worktree** with the original brief plus `Resume: <what is already done, what is left>` (use `open-tab` if the old tab closed with the worker). Never start a second worktree for the same work while the first still holds changes. Blind QA's resume note must not mention Implementor code.
+5. **The relaunched worker fails too:** set `failed`, keep its worktree, and report to the user what it finished and what it got stuck on.
+
+## Resuming an Interrupted Run
+When `pipeline_state.md` already exists for this task and is not `DONE`, trust what is on disk and running, not memory of the conversation:
+1. Read `pipeline_state.md`, then compare it with reality: `git branch --show-current`, `git status -s`, `git worktree list`, and `hc ls --all` (inside Herdr).
+2. For each worker marked `running`: if it is live, wait for it; if it has ended, read its report; if there is no report, go to Worker Recovery step 4.
+3. Correct the file, tell the user in one or two lines where the run stands, and continue from the recorded stage. A pending `AWAITING_USER_SIGNOFF` still needs the user's answer.
+
+## Worktree Cleanup
+Remove worker worktrees only with this script, after the workers' tab is closed (set `$DF_STAGE` in the same command first; this works outside Herdr too):
+```sh
+python3 "$(dirname "$DF_STAGE")/worktree.py" remove --repo "<repo_root>" --worktree "<path>"
+```
+It refuses if a worker terminal is still open there or if any change is missing from the feature branch checkout, and lists what is missing. On a refusal, integrate the listed files if they were missed. If they are leftovers, show the list to the user and let them decide. Never work around it with `git worktree remove --force` or `rm` on your own.
 
 ## Automatic Visible Herdr Stage Tabs (`herdr-stage.py`)
 Whenever running inside Herdr (`herdr-agent-tab --check` exits 0; this requires the optional [herdr-auto-tabs](https://github.com/shubhmjain30/herdr-auto-tabs) package, whose shared library `herdr-stage.py` uses) and the user did NOT ask for headless mode, you are **pre-authorized** (per your global rules snippet) to create clean, lazy stage tabs in the **current active Space**:
@@ -70,12 +97,12 @@ Whenever running inside Herdr (`herdr-agent-tab --check` exits 0; this requires 
    python3 "$DF_STAGE" close-tab --tab "$TAB_ID"
    ```
    Record `Herdr Space` + each created `tab` ID in `pipeline_state.md` while active (and note when closed).
-4. **Automatic Coordinator Wakeup (zero manual check-ins):** After launching workers via `herdr-stage.py` or messaging them via `hc send`, check that `first_message` did not report `blocked`, then **always chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` call (`NotificationTimeoutSeconds: 300`)**. Never end a turn after `hc send` without an active `hc wait` — this wakes the coordinator automatically the exact second all workers complete.
+4. **Automatic Coordinator Wakeup (zero manual check-ins):** After launching workers via `herdr-stage.py` or messaging them via `hc send`, check that `first_message` did not report `blocked`, then **always chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` call (`NotificationTimeoutSeconds: 300`)**. If a worker's report is missing afterwards, follow Worker Recovery. Never end a turn after `hc send` without an active `hc wait` — this wakes the coordinator automatically the exact second all workers complete.
 5. **Trusted Worktree Location:** Always place Stage 2 detached Git worktrees under `<repo_root>/../.worktrees/<repo>/df-<slug>-<role>` (sibling to `<repo_root>` inside the already-trusted parent workspace, outside the Git working tree) so new workers never stall on folder-trust dialogs.
 6. **Headless / Fast-Path Fallback:** If `herdr-agent-tab --check` fails (not in Herdr, window closed, or herdr-auto-tabs not installed), if `herdr-stage.py` exits with `"code": "missing_dependency"`/`"incompatible_dependency"`, OR the user asks for headless/fastest execution without live Herdr panes, skip `herdr-stage.py` and run parallel workers directly via native `invoke_subagent(..., Workspace="branch")` (Antigravity) or `Agent(..., isolation="worktree")` (Claude Code).
 
 ## Execution Rules
-1. Start at Stage 1 unless the user points to an already-frozen `spec.md` + `plan.md`.
+1. Start at Stage 1 unless the user points to an already-frozen `spec.md` + `plan.md`, or an unfinished run exists (see Resuming an Interrupted Run).
 2. Pause with `Status: AWAITING_USER_SIGNOFF` at the end of **Stage 1** (Spec & Plan freeze) and **Stage 3** (Code Review findings), and ask before transitioning to the next stage.
 3. Keep all working files (`spec.md`, `plan.md`, `code_review_report.md`, `pipeline_state.md`) inside `<state_dir>/` so the target repo stays clean.
 4. Use clickable `[relative/path:line](file:///abs/path#L...)` links in all summaries.
