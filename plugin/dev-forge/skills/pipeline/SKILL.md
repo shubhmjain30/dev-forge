@@ -55,7 +55,7 @@ Initialize and update `pipeline_state.md` at every stage transition:
 Add a worker's row **before** launching it, and update it when its report arrives. Status is `running`, `done`, `blocked`, `needs-decision`, `failed`, or `removed` (worktree cleaned up).
 
 ## Worker Recovery
-**A finished wait is not a finished worker.** `hc wait` also returns (exit code 0) on a timeout, with `"reason": "timeout"`. A worker is done only when its report has arrived: `Status: done` from an Implementor or Blind QA, a verdict from a reviewer, or the output file from the Documenter. Otherwise look at it with `hc get <worker>` and `hc read <worker>` (outside Herdr: the subagent's result or status), then:
+**A finished wait is not a finished worker.** `hc wait` also returns (exit code 0) on a timeout, with `"reason": "timeout"`. A worker is done only when its report has arrived: `Status: done` from an Implementor or Blind QA, a verdict from a reviewer, or the output file from the Documenter. Otherwise look at it with `hc get <worker>` and `hc read <worker> --lines 500` (outside Herdr: the subagent's result or status), then:
 1. **Still making progress** (output changed since the last look): wait again.
 2. **`blocked` / `needs-decision`, or a prompt on screen:** answer with `hc send` if `spec.md`, `plan.md`, or its brief settles it. Otherwise ask the user. Never approve a permission or trust prompt on the user's behalf.
 3. **Looping or off track:** `hc interrupt <worker>`, then send one message with the correction.
@@ -92,12 +92,12 @@ Whenever running inside Herdr (`herdr-agent-tab --check` exits 0; this requires 
      --worker-name "<unique-hc-name>" --cwd "<worktree_or_repo>" \
      --template "<template>" --task "<brief>"
    ```
-3. **Auto-close completed stage tabs once workers are done:** After `hc wait` completes and you have read all worker outputs via `hc read` (and finished any follow-up rounds that reuse those workers), close the stage tab cleanly:
+3. **Auto-close completed stage tabs once workers are done:** After `hc wait` completes and you have read all worker outputs via `hc read <worker> --lines 500` (and finished any follow-up rounds that reuse those workers), close the stage tab cleanly:
    ```sh
    python3 "$DF_STAGE" close-tab --tab "$TAB_ID"
    ```
    Record `Herdr Space` + each created `tab` ID in `pipeline_state.md` while active (and note when closed).
-4. **Automatic Coordinator Wakeup (zero manual check-ins):** After launching workers via `herdr-stage.py` or messaging them via `hc send`, check that `first_message` did not report `blocked`, then **always chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` call (`NotificationTimeoutSeconds: 300`)**. If a worker's report is missing afterwards, follow Worker Recovery. Never end a turn after `hc send` without an active `hc wait` — this wakes the coordinator automatically the exact second all workers complete.
+4. **Automatic Coordinator Wakeup (zero manual check-ins):** After launching workers via `herdr-stage.py` or messaging them via `hc send`, check that `first_message` did not report `blocked`, then **always chain `hc wait --children all --timeout 300` + `hc read <worker> --lines 500` for each worker in the same `run_command` call (`NotificationTimeoutSeconds: 300`)**. If a worker's report is missing afterwards, follow Worker Recovery. Always pass `--lines`: a bare `hc read` prints only the visible screen, which cuts off the verdict at the top of a long report. If the start is still missing, repeat with a larger number. Never end a turn after `hc send` without an active `hc wait` — this wakes the coordinator automatically the exact second all workers complete.
 5. **Trusted Worktree Location:** Always place Stage 2 detached Git worktrees under `<repo_root>/../.worktrees/<repo>/df-<slug>-<role>` (sibling to `<repo_root>` inside the already-trusted parent workspace, outside the Git working tree) so new workers never stall on folder-trust dialogs.
 6. **Headless / Fast-Path Fallback:** If `herdr-agent-tab --check` fails (not in Herdr, window closed, or herdr-auto-tabs not installed), if `herdr-stage.py` exits with `"code": "missing_dependency"`/`"incompatible_dependency"`, OR the user asks for headless/fastest execution without live Herdr panes, skip `herdr-stage.py` and run parallel workers directly via native `invoke_subagent(..., Workspace="branch")` (Antigravity) or `Agent(..., isolation="worktree")` (Claude Code).
 

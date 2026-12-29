@@ -1,7 +1,7 @@
 {
   "name": "dev-forge",
   "displayName": "Dev-Forge (Elephant-Goldfish SDLC)",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "4-stage Elephant-Goldfish multi-agent SDLC pipeline: EGM planning + Frozen Interface Contracts, parallel worktree Implementors + Blind QA, Ponytail + Architect dual code review, and diff-grounded documentation.",
   "license": "Apache-2.0",
   "keywords": ["multi-agent", "elephant-goldfish", "blind-qa", "code-review", "sdlc"],

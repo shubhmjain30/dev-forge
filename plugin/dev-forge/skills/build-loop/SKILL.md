@@ -37,7 +37,7 @@ description: >-
       --tab "$TAB_BUILD" --pane-name "Blind QA" --worker-name "blind-qa-<slug>" \
       --cwd "<qa_worktree>" --template blind-qa --task "<brief with spec.md + Frozen Interface Contract ONLY>"
     ```
-  - Record `TAB_BUILD` in `pipeline_state.md`. In the **same** `run_command` (or immediately after `hc send` on fix rounds), chain `hc wait --children all --timeout 300` + `hc read` (with `NotificationTimeoutSeconds: 300`) so the coordinator wakes up automatically the instant all workers finish. If a report is missing after the wait, follow **Worker Recovery** in `pipeline/SKILL.md`. Keep `$TAB_BUILD` open while fix rounds (Step 3) may still need the workers, then close it in Step 4 once all tests pass.
+  - Record `TAB_BUILD` in `pipeline_state.md`. In the **same** `run_command` (or immediately after `hc send` on fix rounds), chain `hc wait --children all --timeout 300` + `hc read <worker> --lines 500` for each worker (with `NotificationTimeoutSeconds: 300`) so the coordinator wakes up automatically the instant all workers finish. If a report is missing after the wait, follow **Worker Recovery** in `pipeline/SKILL.md`. Keep `$TAB_BUILD` open while fix rounds (Step 3) may still need the workers, then close it in Step 4 once all tests pass.
 - **Outside Herdr (`herdr-agent-tab --check` fails or is not installed; Antigravity GUI / Claude Code fallback)**:
   Delegate to `df-tech-lead` (or coordinate directly) to spawn `df-implementor` and `df-blind-qa` in parallel in isolated Git worktrees:
   - **Antigravity:** `invoke_subagent(..., Workspace="branch")`

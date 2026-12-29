@@ -23,7 +23,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
+CLOSE_WAIT_SECONDS = 10  # a worker can take a few seconds to end after its tab closes
 GITLINK = "160000"  # submodule or nested repo: git stores only a pointer to it
 
 
@@ -115,7 +117,9 @@ def run(action: str, repo: str, worktree: str) -> tuple[int, dict]:
         raise CheckError(f"{worktree} no longer exists; run `git worktree prune` to clear its record")
 
     result = {"worktree": worktree, "removed": False}
-    live = live_terminals(worktree)
+    deadline = time.monotonic() + CLOSE_WAIT_SECONDS
+    while (live := live_terminals(worktree)) and time.monotonic() < deadline:
+        time.sleep(0.5)
     if live:
         return 1, {**result, "reason": "a worker terminal is still open here", "terminals": live}
     unlanded = unlanded_paths(repo, worktree)
