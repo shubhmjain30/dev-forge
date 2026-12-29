@@ -14,15 +14,20 @@ description: >-
 
 ## Step 1: Parallel Goldfish Audit
 Update `pipeline_state.md` to `Stage: 3_REVIEW`, `Status: IN_PROGRESS`.
-Compute the feature diff against base branch (`git diff <base>...HEAD` + uncommitted changes) — scoped to **one PR / bounded diff per pass** (do not bundle multiple stacked PRs or 100+ files into one reviewer session where context compaction hides line-level bugs) — and launch **two fresh-context Goldfish reviewers in parallel**:
+Save the feature diff against the base branch (committed + uncommitted changes) to a file, because the Claude Code reviewers have no shell to run `git diff` themselves:
+```sh
+git -C "<repo_root>" diff "$(git -C "<repo_root>" merge-base <base> HEAD)" > "<state_dir>/review-r<N>.diff"
+git -C "<repo_root>" ls-files --others --exclude-standard   # untracked files are not in the diff
+```
+Keep the diff scoped to **one PR / bounded diff per pass** (do not bundle multiple stacked PRs or 100+ files into one reviewer session where context compaction hides line-level bugs). Pass its absolute path and any untracked file paths in both briefs, and launch **two fresh-context Goldfish reviewers in parallel**:
 - **Inside Herdr (`herdr-agent-tab --check` exits 0)**: *(Define `$DF_STAGE` in the same command first, using the resolver in `pipeline/SKILL.md` → Herdr Script Path.)* Launch both into a clean `3-review-docs` tab (zero placeholder shell, equal 50/50 split, focus stays on coordinator):
   ```sh
   TAB_REVIEW=$(python3 "$DF_STAGE" open-tab \
     --tab-name "3-review-docs" --pane-name "Ponytail R<N>" --worker-name "ponytail-r<N>" \
-    --cwd "<repo_root>" --template ponytail-reviewer --task "<diff scope + original user/ticket ask + Settled Findings Ledger (NO spec.md/plan.md)>" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tab"])')
+    --cwd "<repo_root>" --template ponytail-reviewer --task "<diff file path + untracked file paths + original user/ticket ask + Settled Findings Ledger (NO spec.md/plan.md)>" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tab"])')
   python3 "$DF_STAGE" add-pane \
     --tab "$TAB_REVIEW" --pane-name "Architect R<N>" --worker-name "arch-code-r<N>" \
-    --cwd "<repo_root>" --template architect-reviewer --task "Mode: CODE_REVIEW. <diff scope + spec.md + plan.md + Settled Findings Ledger>"
+    --cwd "<repo_root>" --template architect-reviewer --task "Mode: CODE_REVIEW. <diff file path + untracked file paths + spec.md + plan.md + Settled Findings Ledger>"
   ```
   Record `TAB_REVIEW` in `pipeline_state.md`. Immediately chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` (`NotificationTimeoutSeconds: 300`) so the coordinator wakes up automatically when both reviewers finish. Once both reports have been read, close the tab via `python3 "$DF_STAGE" close-tab --tab "$TAB_REVIEW"`.
 - **Outside Herdr (`herdr-agent-tab --check` fails or is not installed; Antigravity GUI / Claude Code fallback)**: Spawn `df-ponytail-reviewer` and `df-architect-reviewer` (`Mode: CODE_REVIEW`) in parallel via `invoke_subagent` (Antigravity) or `Agent` (Claude Code).

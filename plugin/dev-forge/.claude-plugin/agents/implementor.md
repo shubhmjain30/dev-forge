@@ -5,7 +5,7 @@ description: >-
   functions from frozen spec.md + plan.md inside an isolated worktree, runs
   local checks, and never edits files outside its ownership.
 tools: [Bash, Read, Grep, Glob, Write, Edit]
-model: inherit
+model: sonnet
 color: green
 ---
 
