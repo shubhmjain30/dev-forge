@@ -5,7 +5,8 @@ import os
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+
+from pipeline_state import awaiting_signoff, claude_active_runs
 
 
 def main() -> None:
@@ -15,29 +16,24 @@ def main() -> None:
         print("{}")
         return
 
-    if payload.get("stop_hook_active"):
+    if not isinstance(payload, dict) or payload.get("stop_hook_active"):
         print("{}")
         return
 
-    cwd = payload.get("cwd") or ""
-    runs_dir = Path.home() / ".dev-forge" / "runs"
-    if runs_dir.is_dir() and shutil.which("osascript"):
-        for state_file in sorted(runs_dir.glob("*/pipeline_state.md"), key=lambda p: p.stat().st_mtime, reverse=True):
-            try:
-                content = state_file.read_text(encoding="utf-8")
-                if (not cwd or cwd in content) and "AWAITING_USER_SIGNOFF" in content:
-                    subprocess.run(
-                        [
-                            "osascript",
-                            "-e",
-                            'display notification "Stage ready for your review and sign-off." with title "dev-forge (Claude Code)"',
-                        ],
-                        capture_output=True,
-                        timeout=2,
-                    )
-                    break
-            except Exception:
-                continue
+    try:
+        runs = claude_active_runs(payload.get("cwd") or os.getcwd())
+        if any(awaiting_signoff(run) for run in runs) and shutil.which("osascript"):
+            subprocess.run(
+                [
+                    "osascript",
+                    "-e",
+                    'display notification "Stage ready for your review and sign-off." with title "dev-forge (Claude Code)"',
+                ],
+                capture_output=True,
+                timeout=2,
+            )
+    except Exception:
+        pass
 
     print("{}")
 

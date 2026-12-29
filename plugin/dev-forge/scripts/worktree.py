@@ -84,17 +84,24 @@ def unlanded_paths(repo: str, worktree: str) -> list[str]:
 
 
 def live_terminals(worktree: str) -> list[str]:
-    """hc terminals still open inside the worktree (empty when hc is not in use)."""
+    """hc terminals still open inside the worktree (empty when hc is not in use).
+    Inside Herdr, not being able to list them is an error, never "none"."""
+    in_herdr = bool(os.environ.get("HC_TERMINAL_SOCKET") or os.environ.get("HC_TERMINAL_ID"))
     if not shutil.which("hc"):
+        if in_herdr:
+            raise CheckError("inside Herdr, but the hc command was not found")
         return []
     try:
         res = subprocess.run(["hc", "ls", "--json"], capture_output=True, text=True, timeout=10)
-        terminals = json.loads(res.stdout)["terminals"] if res.returncode == 0 else []
-    except (subprocess.TimeoutExpired, ValueError, KeyError) as exc:
+        if res.returncode != 0:
+            if in_herdr:
+                raise CheckError(f"could not list hc terminals: {res.stderr.strip()}")
+            return []  # hc is installed but not running
+        return [t.get("name") or t.get("address") for t in json.loads(res.stdout)["terminals"]
+                if t.get("state") == "live"
+                and (os.path.realpath(t.get("cwd") or "/") + os.sep).startswith(worktree + os.sep)]
+    except (subprocess.TimeoutExpired, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise CheckError(f"could not list hc terminals: {exc!r}")
-    return [t.get("name") or t.get("address") for t in terminals
-            if t.get("state") == "live"
-            and (os.path.realpath(t.get("cwd") or "/") + os.sep).startswith(worktree + os.sep)]
 
 
 def run(action: str, repo: str, worktree: str) -> tuple[int, dict]:

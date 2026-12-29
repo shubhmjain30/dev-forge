@@ -24,6 +24,8 @@ class WorktreeTest(unittest.TestCase):
             "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
             "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com",
         }
+        self.env.pop("HC_TERMINAL_ID", None)
+        self.env.pop("HC_TERMINAL_SOCKET", None)
         self.fake_hc([])
         self.git(self.repo, "init", "-q", "-b", "feat/x")
         (self.repo / "a.txt").write_text("base\n")
@@ -33,8 +35,11 @@ class WorktreeTest(unittest.TestCase):
         self.git(self.repo, "worktree", "add", "-q", "--detach", str(self.wt))
 
     def fake_hc(self, terminals):
+        self.fake_hc_script(f"cat <<'X'\n{json.dumps({'terminals': terminals})}\nX")
+
+    def fake_hc_script(self, body):
         hc = self.bin / "hc"
-        hc.write_text(f"#!/bin/sh\ncat <<'X'\n{json.dumps({'terminals': terminals})}\nX\n")
+        hc.write_text(f"#!/bin/sh\n{body}\n")
         hc.chmod(0o755)
 
     def git(self, cwd, *args):
@@ -128,6 +133,23 @@ class WorktreeTest(unittest.TestCase):
         code, out = self.run_script()
         self.assertEqual((code, out["terminals"]), (1, ["impl-x"]))
         self.assertTrue(self.wt.is_dir())
+
+    def test_hc_failure_blocks_removal_only_inside_herdr(self):
+        self.fake_hc_script("exit 1")
+        for var in ("HC_TERMINAL_ID", "HC_TERMINAL_SOCKET"):
+            self.env[var] = "x"
+            code, out = self.run_script()
+            self.assertEqual((code, out["removed"]), (2, False), out)
+            self.assertTrue(self.wt.is_dir())
+            del self.env[var]
+        self.assert_removed()
+
+    def test_unreadable_hc_output_blocks_removal(self):
+        for body in ("[]", '{"terminals": null}', '{"terminals": [1]}', "{}", "oops"):
+            self.fake_hc_script(f"echo '{body}'")
+            code, out = self.run_script()
+            self.assertEqual((code, out["removed"]), (2, False), body)
+            self.assertTrue(self.wt.is_dir())
 
     def test_refuses_locked_main_or_unknown_worktree(self):
         self.git(self.repo, "worktree", "lock", str(self.wt))
