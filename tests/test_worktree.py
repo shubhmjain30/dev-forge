@@ -134,6 +134,12 @@ class WorktreeTest(unittest.TestCase):
         self.assertEqual((code, out["terminals"]), (1, ["impl-x"]))
         self.assertTrue(self.wt.is_dir())
 
+    def test_waits_for_a_closing_worker_to_end(self):
+        live = json.dumps({"terminals": [{"name": "impl-x", "state": "live", "cwd": str(self.wt)}]})
+        seen = self.bin / "seen"
+        self.fake_hc_script(f"if [ -e '{seen}' ]; then echo '{{\"terminals\": []}}'; else touch '{seen}'; echo '{live}'; fi")
+        self.assert_removed()
+
     def test_hc_failure_blocks_removal_only_inside_herdr(self):
         self.fake_hc_script("exit 1")
         for var in ("HC_TERMINAL_ID", "HC_TERMINAL_SOCKET"):

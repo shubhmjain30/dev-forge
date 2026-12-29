@@ -20,7 +20,7 @@ By default, `--harness claude` configures:
 
 Outside Herdr, the `Agent` tool uses `model:` in `.claude-plugin/agents/<role>.md`: Implementor `sonnet`, Documenter `haiku`; the reviewers, Blind QA, and Tech Lead inherit your session's model.
 
-The Herdr worker commands also pass `--add-dir` for `~/.dev-forge/runs` and the plugin folders, so workers can read the spec, plan, diff, and rubrics without a permission prompt.
+The Herdr worker commands also pass `--allowedTools` rules that let workers read `~/.dev-forge/runs` and the plugin and skill folders (and let the Documenter write to `~/.dev-forge/runs`), so they can reach the spec, plan, diff, and rubrics without a permission prompt. Do not use `--add-dir` for this: interactive workers would stop at a trust prompt.
 
 To pin exact Claude model versions, pass them at install time so a re-install keeps them (this also makes Claude Code the fallback worker CLI):
 ```bash

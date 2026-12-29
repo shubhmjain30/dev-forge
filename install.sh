@@ -204,11 +204,13 @@ build_role_cmd() {
   local cli="$1" role="$2" base
   base="$(build_worker_cmd "$cli" "$(role_model "$cli" "$role")")"
   # Claude Code workers need the state dir (spec, plan, diff) and plugin rubrics,
-  # which live outside the repo; without --add-dir every read there is blocked.
-  local dirs="--add-dir $HOME/.dev-forge/runs --add-dir $HOME/.claude/plugins"
-  if [[ "$HARNESS" == "both" ]]; then dirs+=" --add-dir $HOME/.gemini/config/plugins"; fi
+  # which live outside the repo. Allow just those reads: --add-dir would stop every
+  # interactive worker at a "do you trust this directory?" prompt. Claude expands ~.
+  local rules="'Read(~/.dev-forge/runs/**)' 'Read(~/.claude/plugins/**)' 'Read(~/.claude/skills/**)'"
+  if [[ "$HARNESS" == "both" ]]; then rules+=" 'Read(~/.gemini/config/plugins/**)'"; fi
+  if [[ "$role" == "documenter" ]]; then rules+=" 'Edit(~/.dev-forge/runs/**)'"; fi  # also covers Write
   case "$cli" in
-    claude) echo "${base/claude/claude --agent dev-forge:df-$role $dirs}" ;;
+    claude) echo "${base/claude/claude --agent dev-forge:df-$role --allowedTools $rules}" ;;
     agy)    echo "${base/agy/agy --agent df-$role}" ;;
     *)      echo "$base" ;;
   esac
@@ -328,7 +330,7 @@ if [[ "$INSTALL_AGY" == "true" ]]; then
   mkdir -p "$HOME/.gemini/config/plugins"
   rm -rf "$PLUGIN_DST"
   cp -R "$SCRIPT_DIR/plugin/dev-forge" "$PLUGIN_DST"
-  chmod +x "$PLUGIN_DST/hooks/"*.py "$PLUGIN_DST/scripts/herdr-stage.py"
+  chmod +x "$PLUGIN_DST/hooks/"*.py "$PLUGIN_DST/scripts/"*.py
   echo "[ok] Installed Antigravity plugin -> $PLUGIN_DST"
 
   if [[ "$INSTALL_SAFETY_HOOK" == "true" ]]; then
@@ -396,7 +398,7 @@ if [[ "$INSTALL_CLAUDE" == "true" ]]; then
   mkdir -p "$HOME/.claude/plugins" "$HOME/.claude/hooks" "$HOME/.dev-forge/runs"
   rm -rf "$CLAUDE_PLUGIN_DST"
   cp -R "$SCRIPT_DIR/plugin/dev-forge" "$CLAUDE_PLUGIN_DST"
-  chmod +x "$CLAUDE_PLUGIN_DST/hooks/"*.py "$CLAUDE_PLUGIN_DST/scripts/herdr-stage.py"
+  chmod +x "$CLAUDE_PLUGIN_DST/hooks/"*.py "$CLAUDE_PLUGIN_DST/scripts/"*.py
   echo "[ok] Installed Claude Code plugin -> $CLAUDE_PLUGIN_DST"
 
   if [[ "$INSTALL_SAFETY_HOOK" == "true" ]]; then

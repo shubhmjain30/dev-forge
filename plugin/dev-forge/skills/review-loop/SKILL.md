@@ -16,6 +16,7 @@ description: >-
 Update `pipeline_state.md` to `Stage: 3_REVIEW`, `Status: IN_PROGRESS`.
 Save the feature diff against the base branch (committed + uncommitted changes) to a file, because the Claude Code reviewers have no shell to run `git diff` themselves:
 ```sh
+mkdir -p "<state_dir>"
 git -C "<repo_root>" diff "$(git -C "<repo_root>" merge-base <base> HEAD)" > "<state_dir>/review-r<N>.diff"
 git -C "<repo_root>" ls-files --others --exclude-standard   # untracked files are not in the diff
 ```
@@ -29,7 +30,7 @@ Keep the diff scoped to **one PR / bounded diff per pass** (do not bundle multip
     --tab "$TAB_REVIEW" --pane-name "Architect R<N>" --worker-name "arch-code-r<N>" \
     --cwd "<repo_root>" --template architect-reviewer --task "Mode: CODE_REVIEW. <diff file path + untracked file paths + spec.md + plan.md + Settled Findings Ledger>"
   ```
-  Record `TAB_REVIEW` in `pipeline_state.md`. Immediately chain `hc wait --children all --timeout 300` + `hc read` in the same `run_command` (`NotificationTimeoutSeconds: 300`) so the coordinator wakes up automatically when both reviewers finish. A reviewer without a verdict is not finished: follow **Worker Recovery** in `pipeline/SKILL.md`, and never treat a missing report as a pass. Once both reports have been read, close the tab via `python3 "$DF_STAGE" close-tab --tab "$TAB_REVIEW"`.
+  Record `TAB_REVIEW` in `pipeline_state.md`. Immediately chain `hc wait --children all --timeout 300` + `hc read <worker> --lines 500` for each reviewer in the same `run_command` (`NotificationTimeoutSeconds: 300`) so the coordinator wakes up automatically when both reviewers finish. A reviewer without a verdict is not finished: follow **Worker Recovery** in `pipeline/SKILL.md`, and never treat a missing report as a pass. Once both reports have been read, close the tab via `python3 "$DF_STAGE" close-tab --tab "$TAB_REVIEW"`.
 - **Outside Herdr (`herdr-agent-tab --check` fails or is not installed; Antigravity GUI / Claude Code fallback)**: Spawn `df-ponytail-reviewer` and `df-architect-reviewer` (`Mode: CODE_REVIEW`) in parallel via `invoke_subagent` (Antigravity) or `Agent` (Claude Code).
 
 1. **Ponytail Reviewer (Spec-Blind)**: Receives ONLY the diff, connected codebase, original user/ticket ask, and explicit user-decided trade-offs in the Settled Findings Ledger (**do NOT pass self-authored `spec.md` or `plan.md`**, so Ponytail audits like a fresh human reviewer without inheriting Stage 1 blind spots). The ledger lives in `plan.md`: paste only its entries into the brief. Audits bugs, valid-value-in-unsupported-scope traps, null/merge/decode traps, silent drops, vacuous zero-iteration test loops, last-caller orphaned features, substring/regex filters that false-fail benign outputs, missing branches in rule/conditional refactors, dead SQL/filter predicates, missing tests, speed, diff noise, and **code bloat / YAGNI** (`Lean: -N lines possible`).
@@ -49,7 +50,7 @@ Keep the **Settled Findings Ledger** strictly limited to explicit user-approved 
 ## Step 3: Fix, Re-Test & Re-Verify (Max 3 Rounds)
 1. Route approved fixes to `df-implementor` (respecting file ownership). To fix directly in `<repo_root>`, run one Implementor at a time and leave the `Primary checkout:` line out of its brief. In a separate worktree, use the Stage 2 brief lines and cleanup.
 2. Record contested/accepted items in the Settled Findings Ledger.
-3. Re-run the full Blind QA test suite via `hc run --bg --name review-retest <test_cmd>` -> `hc wait` -> `hc read` -> `hc rm` (inside Herdr; otherwise run it directly in the shell) to guarantee zero regressions.
+3. Re-run the full Blind QA test suite via `hc run --bg --name review-retest <test_cmd>` -> `hc wait` -> `hc read review-retest --lines 200` -> `hc rm` (inside Herdr; otherwise run it directly in the shell) to guarantee zero regressions.
 4. Spawn **fresh** `df-ponytail-reviewer` + `df-architect-reviewer` to confirm fixes until both return `Ship.` / `PASS` with zero unsettled Blockers/Majors (hard cap: **3 rounds**).
 
 ## Step 4: Handoff to Stage 4
