@@ -133,7 +133,7 @@ Or invoke any stage individually:
 
 | Plugin | Source | Role in Pipeline |
 | :--- | :--- | :--- |
-| **`dev-forge`** | Bundled (`plugin/dev-forge/`) | 6 custom subagents, 5 stage skills, 3 templates, 3 workflow hooks, `herdr-stage.py` |
+| **`dev-forge`** | Bundled (`plugin/dev-forge/`) | 6 custom subagents, 5 stage skills, 3 templates, 3 workflow hooks, `herdr-stage.py`, `worktree.py` |
 | **`egm`** | https://github.com/google/elephant-goldfish-model | Stage 1 brainstorming, spec drafting, and multi-lens Goldfish review |
 | **`ponytail`** | https://github.com/DietrichGebert/ponytail | Stage 3 `ponytail-review` rubric (bugs, security, scale, YAGNI/code bloat) |
 
@@ -259,12 +259,15 @@ When running inside **Herdr** (`herdr-agent-tab --check` exits 0, which needs [h
   - `4 workers` -> Equal `2×2` grid (`25%` each)
   - `5+ workers` -> Balanced binary splits (each new worker halves one of the largest panes)
 - **Focus & Auto-Cleanup:** Focus always stays on your coordinator tab, and completed stage tabs are automatically closed via `herdr-stage.py close-tab` once workers finish and their outputs are read.
+- **Safe Worktree Cleanup:** After Stage 2, `worktree.py remove` deletes a worker's worktree only if every change in it is already in the feature branch checkout and no worker terminal is open there. Otherwise it removes nothing and lists what is missing. Git-ignored files are not protected (`worktree.py check` lists them).
+- **Recovery & Resume:** `pipeline_state.md` records every worker, its worktree, and its status, so a stuck worker is relaunched once in the same worktree and an interrupted run continues from disk.
 - **Cmd/Ctrl+Click -> VS Code (`herdr-mods/vscode-links/`):** Clicking any file path or `file:///` link in any Herdr pane detects its Git/worktree root (`git rev-parse --show-toplevel`) and runs `code <workspaceRoot> --goto <file>:<line>:<col>`—reusing the window if that workspace is open, or opening a **new VS Code window** automatically for isolated worktrees.
 
 ---
 
 ## Troubleshooting & Uninstall
 
+- **Run the tests (contributors):** `python3 -m unittest discover tests`
 - **Plugin not showing up:** Start a fresh `agy` or Antigravity App conversation (plugins load at session start).
 - **Verify Herdr templates:** Run `hc templates` (should list all 5 roles, plus `<role>-claude` / `<role>-agy` variants for each installed harness). `agy agents` should list the `df-*` role agents.
 - **Verify VS Code link mod:** Run `herdr-app check ~/.config/herdr-app/mods/vscode-links` and `herdr-app status` (confirm `"layout": "main-vscode"` and `"errors": []`).

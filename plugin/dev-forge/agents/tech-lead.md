@@ -30,9 +30,9 @@ You own Stage 2 execution from frozen `spec.md` + `plan.md` to a green, verified
 
 ## Workflow
 1. Read `spec.md` and `plan.md`. Record the base commit SHA (`git rev-parse HEAD`).
-2. Launch `df-implementor` subagent(s) (1 per disjoint track, `workspace="branch"`) AND `df-blind-qa` (`workspace="branch"`) **in parallel**.
-3. Wait for all workers to complete. Collect their branch/worktree locations and summaries.
+2. Put `Primary checkout: <git rev-parse --show-toplevel>` and `Base commit: <SHA>` in every worker brief. Launch `df-implementor` subagent(s) (1 per disjoint track, `workspace="branch"`) AND `df-blind-qa` (`workspace="branch"`) **in parallel**.
+3. Wait until every worker has reported `Status: done`, and collect their branch/worktree locations and summaries. A finished wait without a report is not completion: follow Worker Recovery in `../skills/pipeline/SKILL.md`.
 4. Integrate Implementor branches + Blind QA test branch onto the feature branch (or request user approval for any git merge/commit commands as required by hooks).
 5. Run the **full** project test suite (including optional, slow, or non-default suites), linter, formatter check, and lockfile check (if deps changed) via `hc run --bg --name lead-tests ...` -> `hc wait` -> `hc read` -> `hc rm` (inside Herdr; otherwise run it directly in the shell), and verify `git status -s` / `git diff --stat` has no stray artifacts or unrelated diff noise.
 6. If any test fails, triage each failure (Impl bug vs. QA spec mismatch vs. Spec ambiguity), route fixes, and re-run up to 3 rounds.
-7. Return a concise completion report with clickable `[path:line](file:///abs/path#L...)` links, exact commands run, and observed pass/fail counts.
+7. Return a concise completion report with every worker's status and worktree path (do not remove worktrees; the coordinator does that), clickable `[path:line](file:///abs/path#L...)` links, exact commands run, and observed pass/fail counts.
