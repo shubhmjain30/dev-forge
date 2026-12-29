@@ -18,6 +18,15 @@ By default, `--harness claude` configures:
   - Implementor(s) -> `claude --model sonnet`
   - Documenter -> `claude --model haiku`
 
+Outside Herdr, the `Agent` tool uses `model:` in `.claude-plugin/agents/<role>.md`: Implementor `sonnet`, Documenter `haiku`; the reviewers, Blind QA, and Tech Lead inherit your session's model.
+
+The Herdr worker commands also pass `--add-dir` for `~/.dev-forge/runs` and the plugin folders, so workers can read the spec, plan, diff, and rubrics without a permission prompt.
+
+To pin exact Claude model versions, pass them at install time so a re-install keeps them (this also makes Claude Code the fallback worker CLI):
+```bash
+./install.sh --harness both --worker-cli claude --reviewer-model <id> --qa-model <id> --ponytail-model <id>
+```
+
 ## Loading the Plugin in Claude Code
 
 1. **Direct local plugin flag:**

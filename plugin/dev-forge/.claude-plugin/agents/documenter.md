@@ -6,7 +6,7 @@ description: >-
   produce accurate architecture docs, nitty-gritty invariants, and Mermaid
   diagrams.
 tools: [Read, Grep, Glob, Write, Edit]
-model: inherit
+model: haiku
 color: cyan
 omitClaudeMd: true
 ---

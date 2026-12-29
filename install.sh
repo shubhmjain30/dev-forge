@@ -203,8 +203,12 @@ role_model() {
 build_role_cmd() {
   local cli="$1" role="$2" base
   base="$(build_worker_cmd "$cli" "$(role_model "$cli" "$role")")"
+  # Claude Code workers need the state dir (spec, plan, diff) and plugin rubrics,
+  # which live outside the repo; without --add-dir every read there is blocked.
+  local dirs="--add-dir $HOME/.dev-forge/runs --add-dir $HOME/.claude/plugins"
+  if [[ "$HARNESS" == "both" ]]; then dirs+=" --add-dir $HOME/.gemini/config/plugins"; fi
   case "$cli" in
-    claude) echo "${base/claude/claude --agent dev-forge:df-$role}" ;;
+    claude) echo "${base/claude/claude --agent dev-forge:df-$role $dirs}" ;;
     agy)    echo "${base/agy/agy --agent df-$role}" ;;
     *)      echo "$base" ;;
   esac

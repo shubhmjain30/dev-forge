@@ -17,7 +17,7 @@ description: >-
    - **Inside Herdr (`herdr-agent-tab --check` exits 0)**: *(Define `$DF_STAGE` in the same command first, using the resolver in `pipeline/SKILL.md` → Herdr Script Path.)* Open a clean `4-docs` tab via `TAB_DOCS=$(python3 "$DF_STAGE" open-tab --tab-name "4-docs" --pane-name "Documenter" --worker-name "documenter" --cwd "<repo_root>" --template documenter --task "<brief>" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tab"])')`, immediately chain `hc wait documenter --timeout 300` + `hc read documenter` in the same `run_command` (`NotificationTimeoutSeconds: 300`), and once `walkthrough_docs.md` is verified, close the tab via `python3 "$DF_STAGE" close-tab --tab "$TAB_DOCS"`.
    - **Outside Herdr (`herdr-agent-tab --check` fails or is not installed; Antigravity GUI / Claude Code fallback)**: Spawn `df-documenter` via `invoke_subagent` (Antigravity) or `Agent(subagent_type="df-documenter", ...)` (Claude Code).
    - Pass:
-   - The final diff scope (`git diff --stat <base>...HEAD` and changed file paths)
+   - The absolute path of the final diff, saved to `<state_dir>/final.diff` with the commands in `review-loop/SKILL.md` Step 1 (the Claude Code documenter has no shell to run `git diff`), plus any untracked file paths
    - Paths to `<state_dir>/spec.md`, `<state_dir>/plan.md`, and `../../resources/doc-template.md`
    - Exact passing test commands & results from Stage 2/3
    - Output target: `<state_dir>/walkthrough_docs.md` (and only update repo READMEs/ADRs if explicitly requested and approved by the user).
